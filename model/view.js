@@ -1,5 +1,6 @@
 import { yearText, ageText, rankText } from './person.js'
 import { RARITIES } from './data.js'
+import { talentsOf } from './talents.js'
 
 const dateText = time => {
   if (!time) return ''
@@ -39,7 +40,9 @@ export const livedText = p => {
 }
 
 // 一张卡的渲染数据
-export function cardView (p, { owner = '', time = 0, pack = '' } = {}) {
+// talentLimit：最多显示几个天赋，多出来的显示 +N
+export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4 } = {}) {
+  const talents = talentsOf(p)
   return {
     rarity: p.rarityKey,
     rarityName: p.rarityName,
@@ -54,6 +57,8 @@ export function cardView (p, { owner = '', time = 0, pack = '' } = {}) {
     left: p.left ? ageText(p.left).replace('岁', '年') : '最后时刻',
     agePos: (p.age / Math.max(1, p.life) * 100).toFixed(1),
     radar: radarView(p.attrs, p.rarity > 0 ? p.best : -1),
+    talents: talents.slice(0, talentLimit).map(t => ({ name: t.name, key: RARITIES[t.rank].key })),
+    moreTalents: Math.max(0, talents.length - talentLimit),
     attrs: p.attrs.map((a, i) => ({
       name: a.name,
       grade: a.grade,

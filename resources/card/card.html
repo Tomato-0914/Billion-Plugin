@@ -41,6 +41,13 @@
       </div>
       {{/each}}
     </div>
+    <div class="talents">
+      <div class="tt">天赋</div>
+      <div class="tl">
+        {{each talents t}}<div class="tal r-{{t.key}}"><span class="chip">{{t.key}}</span>{{t.name}}</div>{{/each}}
+        {{if moreTalents}}<div class="tal more">还有 {{moreTalents}} 项 · #卡片 编号 查看</div>{{/if}}
+      </div>
+    </div>
     <div class="line">{{line}}</div>
     <div class="foot">
       <span>编号 {{id}}{{if pack}} · {{pack}}{{/if}}</span>

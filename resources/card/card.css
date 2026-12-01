@@ -62,6 +62,21 @@
 .rl.best .an { color: var(--c); font-weight: 700; }
 .r-UR .rl.best .an { color: #ff7a85; }
 
+.talents { margin-top: 2px; }
+.talents .tt { font-size: 13px; color: #8d8b85; letter-spacing: 2px; margin-bottom: 8px; }
+.talents .tl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tal {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  font-size: 16px; font-weight: 700; color: #e8e6e1;
+  background: linear-gradient(90deg, var(--glow), rgba(255, 255, 255, .03));
+  border: 1px solid rgba(255, 255, 255, .06); border-left: 3px solid var(--c);
+}
+.r-N.tal { background: rgba(255, 255, 255, .04); color: #b9b6ae; font-weight: 400; }
+.r-UR.tal { border-left-color: #ff5d6c; background: linear-gradient(90deg, rgba(255, 93, 108, .22), rgba(176, 108, 245, .12), rgba(255, 255, 255, .03)); }
+.tal:not(.r-UR) .chip { background: linear-gradient(135deg, var(--c), var(--c2)); }
+.tal .chip { width: 40px; text-align: center; padding: 1px 0; font-size: 12px; }
+.tal.more { justify-content: center; font-size: 13px; font-weight: 400; color: #8d8b85; background: transparent; border: 1px dashed rgba(255, 255, 255, .14); }
+
 .line {
   margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--c); border-radius: 4px;
   background: rgba(255, 255, 255, .035); font-size: 16px; color: #d8d5cd;

@@ -4,6 +4,7 @@ import { generatePerson, rollRarity, gradeOf } from '../model/person.js'
 import { RARITIES, DEATH_CAP, BIRTH_CAP } from '../model/data.js'
 import { makeRng, newId } from '../model/rng.js'
 import { cardText } from '../model/card.js'
+import { talentsOf } from '../model/talents.js'
 
 const N = 200000
 const rand = makeRng(20261201)
@@ -34,11 +35,21 @@ for (let i = 0; i < N; i++) {
   const got = p.attrs[p.best].grade
   if (rarity === 0) assert.ok(!['S', 'SS', 'SSS', 'EX'].includes(got), `普通卡出现 ${got}`)
   else assert.equal(got, want, `${p.rarityKey} 最强评级为 ${got}`)
+
+  // 天赋：1~6 个、不重复、不超过卡的稀有度，高稀有度卡有同级招牌天赋
+  if (i % 20 === 0) {
+    const t = talentsOf(p)
+    assert.ok(t.length >= 1 && t.length <= 6, `天赋数 ${t.length}`)
+    assert.equal(new Set(t.map(x => x.name)).size, t.length, '天赋重复')
+    assert.ok(t.every(x => x.rank <= Math.max(rarity, 1)), '天赋超过卡的稀有度')
+    if (rarity > 0) assert.equal(t[0].rank, rarity, '缺少招牌天赋')
+  }
 }
 
 // 同一编号同一稀有度永远是同一个人
 const id = newId()
 assert.deepEqual(generatePerson(id, 3), generatePerson(id, 3))
+assert.deepEqual(talentsOf(generatePerson(id, 3)), talentsOf(generatePerson(id, 3)))
 assert.equal(gradeOf(0.3), 'C')
 
 const pct = n => (n / N * 100).toFixed(2) + '%'
