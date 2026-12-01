@@ -12,6 +12,27 @@ const barWidth = p => p >= 0.01
   ? (1 - p) / 0.99 * 55
   : Math.min(100, 55 + Math.log10(0.01 / p) / 9 * 45)
 
+// 六边形雷达图：第 i 项在 -90° + 60°·i（从正上方顺时针），坐标直接给模板里的 svg 和标签
+const RADAR = { w: 516, h: 300, cx: 258, cy: 150, r: 104, label: 140 }
+const corner = (i, radius) => {
+  const a = (-90 + 60 * i) * Math.PI / 180
+  return { x: +(RADAR.cx + radius * Math.cos(a)).toFixed(1), y: +(RADAR.cy + radius * Math.sin(a)).toFixed(1) }
+}
+const polygon = radii => radii.map((radius, i) => corner(i, radius)).map(({ x, y }) => `${x},${y}`).join(' ')
+
+function radarView (attrs, bestIndex) {
+  // 最小留 10%，避免很弱的项缩成一个点
+  const radii = attrs.map(a => RADAR.r * (0.1 + 0.9 * barWidth(a.p) / 100))
+  return {
+    ...RADAR,
+    grid: [0.25, 0.5, 0.75, 1].map(k => polygon(Array(6).fill(RADAR.r * k))),
+    axes: attrs.map((_, i) => corner(i, RADAR.r)),
+    shape: polygon(radii),
+    dots: radii.map((radius, i) => ({ ...corner(i, radius), best: i === bestIndex })),
+    labels: attrs.map((a, i) => ({ ...corner(i, RADAR.label), name: a.name, grade: a.grade, best: i === bestIndex }))
+  }
+}
+
 export const livedText = p => {
   const y = Math.floor(p.life / 12)
   return y ? `${y}岁` : ageText(p.life)
@@ -32,6 +53,7 @@ export function cardView (p, { owner = '', time = 0, pack = '' } = {}) {
     ageNow: ageText(p.age),
     left: p.left ? ageText(p.left).replace('岁', '年') : '最后时刻',
     agePos: (p.age / Math.max(1, p.life) * 100).toFixed(1),
+    radar: radarView(p.attrs, p.rarity > 0 ? p.best : -1),
     attrs: p.attrs.map((a, i) => ({
       name: a.name,
       grade: a.grade,

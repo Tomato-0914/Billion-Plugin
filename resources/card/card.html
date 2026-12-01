@@ -28,12 +28,16 @@
         <div><small>享年</small><strong>{{lived}}</strong></div>
       </div>
     </div>
-    <div class="attrs">
-      {{each attrs a}}
-      <div class="attr{{if a.best}} best{{/if}}">
-        <span class="an">{{a.name}}</span>
-        <span class="track"><i style="width: {{a.width}}%"></i></span>
-        <span class="grade g-{{a.grade}}">{{a.grade}}</span>
+    <div class="radar" style="width: {{radar.w}}px; height: {{radar.h}}px">
+      <svg width="{{radar.w}}" height="{{radar.h}}" viewBox="0 0 {{radar.w}} {{radar.h}}">
+        {{each radar.grid g i}}<polygon class="grid{{if i == 3}} outer{{/if}}" points="{{g}}"/>{{/each}}
+        {{each radar.axes p}}<line class="axis" x1="{{radar.cx}}" y1="{{radar.cy}}" x2="{{p.x}}" y2="{{p.y}}"/>{{/each}}
+        <polygon class="shape" points="{{radar.shape}}"/>
+        {{each radar.dots d}}<circle class="dot{{if d.best}} best{{/if}}" cx="{{d.x}}" cy="{{d.y}}" r="{{if d.best}}6{{else}}4{{/if}}"/>{{/each}}
+      </svg>
+      {{each radar.labels l}}
+      <div class="rl{{if l.best}} best{{/if}}" style="left: {{l.x}}px; top: {{l.y}}px">
+        <span class="an">{{l.name}}</span><span class="grade g-{{l.grade}}">{{l.grade}}</span>
       </div>
       {{/each}}
     </div>
