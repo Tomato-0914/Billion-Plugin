@@ -1,8 +1,6 @@
 import { exec } from 'node:child_process'
 import { PLUGIN_ROOT, PLUGIN_NAME } from '../model/path.js'
 
-const RESTART_KEY = 'Yz:billion:restart'
-
 const run = (cmd, options = {}) => new Promise(resolve => {
   exec(cmd, { cwd: PLUGIN_ROOT, ...options }, (error, stdout, stderr) => {
     resolve({ error, stdout: String(stdout).trim(), stderr: String(stderr).trim() })
@@ -10,7 +8,6 @@ const run = (cmd, options = {}) => new Promise(resolve => {
 })
 
 let updating = false
-let restartChecked = false
 
 export class BillionUpdate extends plugin {
   constructor () {
@@ -23,33 +20,6 @@ export class BillionUpdate extends plugin {
         { reg: '^#?(开包|众生图鉴|billion)(强制)?更新$', fnc: 'update' }
       ]
     })
-    // 插件每条消息都会重新实例化，重启后的检查只做一次
-    if (!restartChecked) {
-      restartChecked = true
-      this.checkRestart()
-    }
-  }
-
-  // 重启后告诉发起更新的人
-  async checkRestart () {
-    try {
-      const raw = await redis.get(RESTART_KEY)
-      if (!raw) return
-      await redis.del(RESTART_KEY)
-      const info = JSON.parse(raw)
-      // 延迟发送，等协议端连上
-      setTimeout(async () => {
-        try {
-          const bot = Bot[info.self_id] || Bot
-          const target = info.isGroup ? bot.pickGroup(info.id) : bot.pickUser(info.id)
-          await target.sendMsg(`[众生图鉴] 重启完成，已是最新版本（${info.commit}）`)
-        } catch (err) {
-          logger.error(`[众生图鉴] 重启通知发送失败：${err.message}`)
-        }
-      }, 10000)
-    } catch (err) {
-      logger.error(`[众生图鉴] 重启检查失败：${err.message}`)
-    }
   }
 
   async update () {
@@ -90,37 +60,15 @@ export class BillionUpdate extends plugin {
       const log = await this.log(oldCommit, newCommit)
       if (log) msgs.push(`更新内容：\n${log}`)
 
-      // 依赖有变化时安装
-      const changed = (await run(`git diff --name-only ${oldCommit} ${newCommit}`)).stdout
-      if (/(^|\n)package\.json/.test(changed)) {
+      // 依赖有变化时安装（只看 dependencies，改脚本之类不用装）
+      if (await this.depsChanged(oldCommit, newCommit)) {
         await this.reply('检测到依赖变化，正在执行 pnpm install…')
         const install = await run('pnpm install', { timeout: 120000 })
         msgs.push(install.error ? `依赖安装失败，请手动检查：\n${install.stderr.slice(-300)}` : '依赖已更新')
       }
 
-      // 没有 PM2 守护时退出不会被拉起，只提示手动重启
-      if (process.env.pm_id === undefined) {
-        msgs.push('当前不是 PM2 运行，请手动重启后生效')
-        await this.reply(msgs.join('\n'))
-        return true
-      }
-
-      // QQBot 不能主动发消息，重启后不通知
-      const isQQBot = this.e.bot?.adapter?.id === 'QQBot'
-      if (!isQQBot) {
-        await redis.set(RESTART_KEY, JSON.stringify({
-          self_id: this.e.self_id,
-          isGroup: !!this.e.isGroup,
-          id: this.e.isGroup ? this.e.group_id : this.e.user_id,
-          commit: newCommit
-        }), { EX: 600 })
-      }
-      msgs.push(isQQBot ? '即将重启，稍后发 #开包帮助 确认' : '即将重启…')
       await this.reply(msgs.join('\n'))
-      setTimeout(() => {
-        logger.mark(`[${PLUGIN_NAME}] 更新完成，重启中`)
-        process.exit(0)
-      }, 3000)
+      if (!await this.restart()) await this.reply('请手动重启后生效')
     } catch (err) {
       logger.error(`[众生图鉴] 更新出错：${err}`)
       await this.reply(`更新出错：${err.message}`)
@@ -128,6 +76,43 @@ export class BillionUpdate extends plugin {
       updating = false
     }
     return true
+  }
+
+  // 用 Yunzai 自带的重启（会发“开始重启，本次运行时间”和“重启成功”），找不到时再自己处理
+  async restart () {
+    try {
+      const { Restart } = await import('../../other/restart.js')
+      if (typeof Restart === 'function') {
+        // 不等待：重启时进程会退出，restart() 不一定返回
+        Promise.resolve(new Restart(this.e).restart()).catch(err => logger.error(`[众生图鉴] 重启失败：${err.message}`))
+        return true
+      }
+    } catch (err) {
+      logger.warn(`[众生图鉴] 没找到 Yunzai 的重启模块：${err.message}`)
+    }
+    if (process.env.pm_id !== undefined) {
+      await this.reply('当前由 PM2 运行，3 秒后退出进程由 PM2 拉起')
+      setTimeout(() => {
+        logger.mark(`[${PLUGIN_NAME}] 更新完成，重启中`)
+        process.exit(0)
+      }, 3000)
+      return true
+    }
+    return false
+  }
+
+  async depsChanged (from, to) {
+    const deps = async rev => {
+      const { stdout, error } = await run(`git show ${rev}:package.json`)
+      if (error) return ''
+      try {
+        const pkg = JSON.parse(stdout)
+        return JSON.stringify([pkg.dependencies || {}, pkg.devDependencies || {}])
+      } catch {
+        return ''
+      }
+    }
+    return await deps(from) !== await deps(to)
   }
 
   async commit () {
