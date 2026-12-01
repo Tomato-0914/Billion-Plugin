@@ -2,7 +2,7 @@ import { yearText } from '../model/person.js'
 import { RARITIES } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, getCard, listCards, getBag, takePack } from '../model/store.js'
+import { useDaily, getCard, listCards, getBag, takePack, trackMember } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, livedText } from '../model/view.js'
 import { PACKS, findPack, rollDailyPack, packListText } from '../model/packs.js'
@@ -45,6 +45,7 @@ export class BillionOpen extends plugin {
     const name = this.e.msg.replace(/^#?开(包\s*)?/, '')
     const kind = name ? findPack(name) : 'base'
     if (!kind) return false
+    await trackMember(this.e)
     await withLock(uid, () => kind === 'base' ? this.openDaily() : this.openFromBag(kind),
       () => this.reply('上一包还没开完，稍等一下'))
     return true
@@ -91,6 +92,7 @@ export class BillionOpen extends plugin {
   }
 
   async album () {
+    await trackMember(this.e)
     const cards = await listCards(this.e.user_id)
     if (!cards.length) {
       await this.reply('卡册还是空的，发送 #开包 抽第一张吧')
@@ -114,6 +116,7 @@ export class BillionOpen extends plugin {
       owner: ownerName(this.e),
       total: people.length,
       regions: new Set(people.map(p => p.place)).size,
+      famous: new Set(people.filter(p => p.famous).map(p => p.famous)).size,
       span: spanText(newest.year - oldest.year),
       counts: RARITIES.map((t, i) => ({ key: t.key, name: t.name, n: cards.filter(c => c.rarity === i).length })),
       facts: [

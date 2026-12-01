@@ -32,7 +32,13 @@ export class BillionHelp extends plugin {
         { cmd: '#卡包', desc: '等级、当前几率、保底进度、卡包' },
         { cmd: '#开包签到', desc: '每天领一个特殊卡包' },
         { cmd: '#开包成就', desc: '成就进度，达成送卡包' },
-        { cmd: '#开包帮助', desc: '就是这张图' }
+        { cmd: '#开包排行', desc: '本群收藏排行' }
+      ]
+    }, {
+      title: '娱乐（不进卡册）',
+      list: [
+        { cmd: '#前世 名字', desc: '同一个名字永远是同一个前世' },
+        { cmd: '#同名 名字', desc: '找一个历史上和你同名的人' }
       ]
     }]
     if (this.e.isMaster) {

@@ -1,6 +1,6 @@
 import { RARITIES } from '../model/data.js'
 import { getConfig } from '../model/config.js'
-import { getBag, dailyUsed, today } from '../model/store.js'
+import { getBag, dailyUsed, today, trackMember } from '../model/store.js'
 import { render } from '../model/render.js'
 import { PACKS, PACK_KEYS, packListText } from '../model/packs.js'
 import { PITY, levelOf, levelWeights, levelBoost, weightRates } from '../model/level.js'
@@ -27,6 +27,7 @@ export class BillionBag extends plugin {
   }
 
   async bag () {
+    await trackMember(this.e)
     const uid = this.e.user_id
     const user = await loadUser(uid)
     const bag = await getBag(uid)
@@ -72,6 +73,7 @@ export class BillionBag extends plugin {
   }
 
   async sign () {
+    await trackMember(this.e)
     const uid = this.e.user_id
     await withLock(uid, async () => {
       const kind = await signIn(uid)

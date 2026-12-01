@@ -11,7 +11,7 @@
     <div class="top">
       <div>
         <h1>{{owner}}的卡册</h1>
-        <div class="sub">来自 {{regions}} 个地区 · 跨越 {{span}}</div>
+        <div class="sub">来自 {{regions}} 个地方 · 跨越 {{span}}{{if famous}} · 名人 {{famous}} 位{{/if}}</div>
       </div>
       <div class="total">{{total}}<small>张</small></div>
     </div>
@@ -30,7 +30,7 @@
       <div class="row r-{{c.rarity}}">
         <span class="chip r-{{c.rarity}}">{{c.rarity}}</span>
         <div class="main">
-          <div class="nm">{{c.name}}</div>
+          <div class="nm">{{c.name}}{{if c.famous}}<span class="fame">名人</span>{{/if}}</div>
           <div class="mt">{{c.meta}}</div>
         </div>
         <div class="side">

@@ -67,6 +67,29 @@ assert.equal(await takePack(uid, 'oceania'), (bag.oceania || 0) > 0)
 assert.equal(await takePack('nobody', 'rare'), false)
 assert.deepEqual(await getBag('nobody'), {})
 
+// 名人包必出名人，名人卡能还原
+const { FAMOUS_BY_KEY } = await import('../model/famous.js')
+for (let i = 0; i < 100; i++) {
+  const r = await openPack('fam', 'famous')
+  assert.ok(r.person.famous && r.rarity >= 3, '名人包没出名人')
+  assert.equal(FAMOUS_BY_KEY.get(r.person.famous).rarity, r.rarity)
+}
+for (const c of await listCards('fam')) {
+  const p = personOf(c)
+  assert.ok(c.famous && p.famous === c.famous && p.name === c.famous)
+}
+// 大洲包出的名人也在该地区
+for (let i = 0; i < 300; i++) {
+  const r = await openPack('eu', 'europe')
+  if (r.person.famous) assert.equal(r.person.region, '欧洲')
+}
+const famousCards = cards.filter(c => c.famous)
+console.log(`3000 包里名人 ${famousCards.length} 张：${famousCards.map(c => c.famous).join('、')}`)
+
+// 前世：同一个名字永远同一个人
+const { cleanName, nameSeed } = await import('../model/namesake.js')
+assert.equal(nameSeed(cleanName('张三')), nameSeed(cleanName(' 张 三 ')))
+
 // 签到一天一次
 const k1 = await signIn('s')
 assert.ok(PACKS[k1])

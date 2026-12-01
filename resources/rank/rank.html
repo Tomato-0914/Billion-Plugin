@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}common.css">
+  <link rel="stylesheet" href="{{pluResPath}}rank/rank.css">
+</head>
+<body>
+<div id="container">
+  <div class="panel">
+    <div class="top"><h1>本群收藏排行</h1><span>共 {{total}} 人参与</span></div>
+    {{each rows r}}
+    <div class="row n{{r.no}}">
+      <div class="no">{{r.no}}</div>
+      <div class="who">
+        <b>{{r.name}}</b>
+        <span><em>Lv{{r.lv}}</em><em>{{r.total}} 张</em>{{if r.ur}}<em class="u">神话 {{r.ur}}</em>{{/if}}{{if r.ssr}}<em class="s">传说 {{r.ssr}}</em>{{/if}}{{if r.famous}}<em class="f">名人 {{r.famous}}</em>{{/if}}</span>
+      </div>
+      <div class="score"><b>{{r.score}}</b><small>收藏分</small></div>
+    </div>
+    {{/each}}
+    {{if me}}
+    <div class="row me">
+      <div class="no">{{me.no}}</div>
+      <div class="who">
+        <b>{{me.name}}（你）</b>
+        <span><em>Lv{{me.lv}}</em><em>{{me.total}} 张</em>{{if me.ur}}<em class="u">神话 {{me.ur}}</em>{{/if}}{{if me.ssr}}<em class="s">传说 {{me.ssr}}</em>{{/if}}</span>
+      </div>
+      <div class="score"><b>{{me.score}}</b><small>收藏分</small></div>
+    </div>
+    {{/if}}
+    <div class="note">收藏分：{{scoreNote}}</div>
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

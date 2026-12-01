@@ -3,14 +3,16 @@ import { generatePerson, rollRarity } from './person.js'
 import { RARITIES } from './data.js'
 import { newId } from './rng.js'
 import { PACKS, levelRewards, rollSignPack, packListText } from './packs.js'
-import { CARD_EXP, PITY, levelOf, levelWeights } from './level.js'
+import { CARD_EXP, PITY, FAMOUS_SHARE, FAMOUS_PACK_UR, levelOf, levelWeights } from './level.js'
+import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
   today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved
 } from './store.js'
 
 // 卡片记录 -> 人
-export const personOf = c => generatePerson(c.id, c.rarity, { regions: PACKS[c.pack]?.regions })
+export const personOf = c => (c.famous && famousPerson(c.famous, c.id)) ||
+  generatePerson(c.id, c.rarity, { regions: PACKS[c.pack]?.regions })
 
 export async function loadUser (uid) {
   let user = await getUser(uid)
@@ -34,16 +36,25 @@ export async function openPack (uid, kind) {
   const counts = { 2: user.p2 + 1, 3: user.p3 + 1, 4: user.p4 + 1 }
   const pity = [4, 3, 2].find(t => counts[t] >= PITY[t]) || 0
   const min = Math.max(floor, pity)
-  const weights = levelWeights(levelOf(user.exp).lv).map((w, i) => i < min ? 0 : w)
-  const rarity = rollRarity(Math.random, weights)
+  let rarity
+  if (pack.famous) {
+    rarity = pity === 4 || Math.random() < FAMOUS_PACK_UR ? 4 : 3
+  } else {
+    const weights = levelWeights(levelOf(user.exp).lv).map((w, i) => i < min ? 0 : w)
+    rarity = rollRarity(Math.random, weights)
+  }
+  // 名人：名人包必出，普通包抽到传说、神话时有一定几率
+  const share = pack.famous ? 1 : FAMOUS_SHARE[rarity] || 0
+  const famous = share && Math.random() < share ? pickFamous(Math.random, famousPool(rarity, pack.regions)) : null
   const id = newId()
-  await addCard(uid, id, rarity, kind)
+  await addCard(uid, id, rarity, kind, famous?.key)
 
   for (const t of [2, 3, 4]) user[`p${t}`] = rarity >= t ? 0 : counts[t]
   user.exp += CARD_EXP[rarity]
   user.draws++
 
   const notes = []
+  if (famous) notes.push(`抽到了历史名人【${famous.name}】！`)
   if (pity > floor) notes.push(`触发保底：${RARITIES[pity].name}`)
 
   // 升级奖励
@@ -60,7 +71,8 @@ export async function openPack (uid, kind) {
   for (const a of done) notes.push(`达成成就【${a.name}】，获得 ${packListText(a.reward)}`)
   await addPacks(uid, [...levelPacks, ...done.flatMap(a => a.reward)])
 
-  return { person: generatePerson(id, rarity, { regions: pack.regions }), id, rarity, kind, notes }
+  const person = famous ? famousPerson(famous.key, id) : generatePerson(id, rarity, { regions: pack.regions })
+  return { person, id, rarity, kind, notes }
 }
 
 // 新达成的成就（已记录为达成，奖励由调用方发）

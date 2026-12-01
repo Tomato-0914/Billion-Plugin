@@ -6,6 +6,11 @@ export const CARD_EXP = [1, 3, 10, 40, 150]
 // 保底：连续这么多包没出过该稀有度（或更高）就必出，下标为稀有度
 export const PITY = { 2: 30, 3: 100, 4: 400 }
 
+// 普通开包抽到传说、神话时，是名人的几率
+export const FAMOUS_SHARE = { 3: 0.05, 4: 0.3 }
+// 名人包里出神话的几率（其余为传说）
+export const FAMOUS_PACK_UR = 0.2
+
 // lv 升到 lv+1 需要的经验
 export const needExp = lv => 5 + 3 * (lv - 1)
 

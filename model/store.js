@@ -1,9 +1,11 @@
 // Redis 存储
-// Yz:billion:cards:{用户}         hash  编号 -> 稀有度|获得时间|卡包
+// Yz:billion:cards:{用户}         hash  编号 -> 稀有度|获得时间|卡包|名人（普通人为空）
 // Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期
 // Yz:billion:bag:{用户}           hash  卡包 -> 数量
 // Yz:billion:ach:{用户}           set   已达成的成就
 // Yz:billion:daily:{用户}:{日期}   今日已开包数
+// Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
+// Yz:billion:names               hash  用户 -> 最近一次的昵称
 const PREFIX = 'Yz:billion'
 
 export const today = () => {
@@ -29,22 +31,22 @@ export async function dailyUsed (uid) {
 }
 
 // ---- 卡片 ----
-export async function addCard (uid, id, rarity, pack = 'base') {
-  await redis.hSet(`${PREFIX}:cards:${uid}`, String(id), `${rarity}|${Date.now()}|${pack}`)
+export async function addCard (uid, id, rarity, pack = 'base', famous = '') {
+  await redis.hSet(`${PREFIX}:cards:${uid}`, String(id), `${rarity}|${Date.now()}|${pack}${famous ? '|' + famous : ''}`)
 }
 
 const parseCard = v => {
-  const [rarity, time, pack] = v.split('|')
-  return { rarity: Number(rarity), time: Number(time), pack: pack || 'base' }
+  const [rarity, time, pack, famous] = v.split('|')
+  return { rarity: Number(rarity), time: Number(time), pack: pack || 'base', famous: famous || '' }
 }
 
-// 返回 { rarity, time, pack }，没有这张卡时返回 null
+// 返回 { rarity, time, pack, famous }，没有这张卡时返回 null
 export async function getCard (uid, id) {
   const v = await redis.hGet(`${PREFIX}:cards:${uid}`, String(id))
   return v ? parseCard(v) : null
 }
 
-// [{ id, rarity, time, pack }]
+// [{ id, rarity, time, pack, famous }]
 export async function listCards (uid) {
   const all = await redis.hGetAll(`${PREFIX}:cards:${uid}`)
   return Object.entries(all || {}).map(([id, v]) => ({ id: Number(id), ...parseCard(v) }))
@@ -96,4 +98,21 @@ export async function getAchieved (uid) {
 
 export async function addAchieved (uid, ids) {
   if (ids.length) await redis.sAdd(`${PREFIX}:ach:${uid}`, ids)
+}
+
+// ---- 群排行 ----
+// 在群里用过指令就记下来，顺便更新昵称
+export async function trackMember (e) {
+  if (!e.isGroup || !e.group_id) return
+  const name = e.sender?.card || e.sender?.nickname
+  await redis.sAdd(`${PREFIX}:group:${e.group_id}`, String(e.user_id))
+  if (name) await redis.hSet(`${PREFIX}:names`, String(e.user_id), name)
+}
+
+export async function groupMembers (gid) {
+  return redis.sMembers(`${PREFIX}:group:${gid}`)
+}
+
+export async function memberName (uid) {
+  return await redis.hGet(`${PREFIX}:names`, String(uid)) || ''
 }

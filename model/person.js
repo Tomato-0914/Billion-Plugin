@@ -114,21 +114,26 @@ const N_LINES = ['平凡而真实的一生', '历史没有记下的名字', '千
 
 // 由编号和稀有度生成一个人，结果完全由参数决定
 // regions：只从这些地区里出（大洲包用），卡包的地区定义改了会让旧卡变样，只能加新包不能改旧包
-export function generatePerson (id, rarity, { regions = null } = {}) {
+// 同名用：minYear 不早于此年出生，place / sex / name 直接指定
+export function generatePerson (id, rarity, { regions = null, minYear = null, place: wantPlace = null, sex: wantSex = null, name: wantName = null } = {}) {
   const r = makeRng(id)
   let year = birthYear(r)
   if (regions) while (!regions.some(k => year >= REGION_FROM[k])) year = birthYear(r)
+  if (minYear !== null) while (year < minYear || (regions && !regions.some(k => year >= REGION_FROM[k]))) year = birthYear(r)
   const shares = REGION_SHARES.find(([until]) => year < until)[1]
   const allowed = k => year >= REGION_FROM[k] && (!regions || regions.includes(k))
   let region = pickWeighted(r, Object.entries(shares))
   // 那时还没有人到达，或者不在卡包范围内：在允许的地区里重抽（只有这种情况多用一次随机数，其他卡不受影响）
   if (!allowed(region)) region = pickWeighted(r, Object.entries(shares).filter(([k]) => allowed(k)))
-  const place = pickWeighted(r, PLACES[region].filter(([, , from]) => year >= from))
+  const picked = pickWeighted(r, PLACES[region].filter(([, , from]) => year >= from))
+  const place = wantPlace && PLACES[region].some(([n]) => n === wantPlace) ? wantPlace : picked
   const era = region === 'cn'
     ? findEra(CN_ERAS, year)
     : findEra(place === '日本' ? JP_ERAS : WORLD_ERAS, year)
-  const sex = r() < 0.5 ? '男' : '女'
-  const name = makeName(r, region, place, year, sex)
+  const rolledSex = r() < 0.5 ? '男' : '女'
+  const sex = wantSex || rolledSex
+  const madeName = makeName(r, region, place, year, sex)
+  const name = wantName || madeName
 
   // 寿命：只要已经去世的人
   let life = lifespanMonths(r, year)

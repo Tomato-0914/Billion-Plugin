@@ -7,11 +7,12 @@
 </head>
 <body>
 <div id="container" class="r-{{rarity}}">
+  {{if banner}}<div class="banner">{{banner}}</div>{{/if}}
   <div class="card">
     <div class="head">
       <div class="seal">{{seal}}</div>
       <div class="title">
-        <span class="chip">{{rarityName}} {{rarity}}</span>
+        <span class="chip">{{rarityName}} {{rarity}}</span>{{if famous}}<span class="fame">历史名人</span>{{/if}}
         <div class="name">{{name}}</div>
         <div class="meta">{{each meta m}}<span>{{m}}</span>{{/each}}</div>
       </div>
@@ -50,7 +51,7 @@
     </div>
     <div class="line">{{line}}</div>
     <div class="foot">
-      <span>编号 {{id}}{{if pack}} · {{pack}}{{/if}}</span>
+      <span>{{if id}}编号 {{id}}{{if pack}} · {{/if}}{{/if}}{{pack}}</span>
       <span>{{owner}}{{if owner && date}} · {{/if}}{{date}}</span>
     </div>
   </div>

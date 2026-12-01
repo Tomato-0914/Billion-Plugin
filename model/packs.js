@@ -11,7 +11,9 @@ export const PACKS = {
   americas: { name: '美洲包', regions: ['am'] },
   oceania: { name: '大洋洲包', regions: ['oc'] },
   rare: { name: '稀有包', floor: 1 },
-  epic: { name: '史诗包', floor: 2 }
+  epic: { name: '史诗包', floor: 2 },
+  // 必出名人（传说或神话）
+  famous: { name: '名人包', floor: 3, famous: true }
 }
 export const PACK_KEYS = Object.keys(PACKS)
 export const REGION_PACKS = ['cn', 'asia', 'europe', 'africa', 'americas', 'oceania']
@@ -36,16 +38,17 @@ export function rollDailyPack (r = Math.random) {
 // 签到送的包
 export function rollSignPack (r = Math.random) {
   const x = r()
-  if (x < 0.05) return 'epic'
+  if (x < 0.02) return 'famous'
+  if (x < 0.07) return 'epic'
   if (x < 0.30) return 'rare'
   return regionPack(r)
 }
 
-// 升到 lv 级送的包：每级一个大洲包，逢 5 级加稀有包，逢 10 级加史诗包
+// 升到 lv 级送的包：每级一个大洲包，逢 5 级加稀有包，逢 10 级加史诗包和名人包
 export function levelRewards (lv, r = Math.random) {
   const list = [regionPack(r)]
   if (lv % 5 === 0) list.push('rare')
-  if (lv % 10 === 0) list.push('epic')
+  if (lv % 10 === 0) list.push('epic', 'famous')
   return list
 }
 

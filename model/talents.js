@@ -68,6 +68,7 @@ const RANK = [[0, 75], [1, 20], [2, 4.2], [3, 0.7], [4, 0.1]]
 // 一个人的天赋：[{ name, rank }]，按稀有度从高到低
 // 用单独的随机序列（编号换算出的另一个种子），加天赋不会改变旧卡的其他内容
 export function talentsOf (p) {
+  if (p.talents) return p.talents // 名人的天赋是写好的
   const r = makeRng(p.id * 3 + 1)
   const pool = TALENTS.filter(t => p.year >= t.from && p.year <= t.to)
   const weight = t => (t.jobs.includes(p.job) ? 8 : 1) * (t.attr === p.best ? 3 : 1)
