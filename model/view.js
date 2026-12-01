@@ -18,7 +18,7 @@ export const livedText = p => {
 }
 
 // 一张卡的渲染数据
-export function cardView (p, { owner = '', time = 0 } = {}) {
+export function cardView (p, { owner = '', time = 0, pack = '' } = {}) {
   return {
     rarity: p.rarityKey,
     rarityName: p.rarityName,
@@ -40,6 +40,7 @@ export function cardView (p, { owner = '', time = 0 } = {}) {
     })),
     line: p.line,
     id: p.id,
+    pack,
     owner,
     date: dateText(time)
   }

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}common.css">
+  <link rel="stylesheet" href="{{pluResPath}}profile/profile.css">
+</head>
+<body>
+<div id="container">
+  <div class="panel">
+    <div class="top">
+      <div class="lv" style="--p: {{expPct}}"><small>LV</small><b>{{lv}}</b></div>
+      <div class="who">
+        <h1>{{owner}}</h1>
+        <div class="exp">{{if max}}已满级{{else}}经验 {{cur}} / {{need}}{{/if}} · 累计开包 {{draws}}</div>
+        <div class="boost">史诗及以上几率 <b>×{{boost}}</b>，满级 ×2</div>
+      </div>
+    </div>
+    <div class="today">
+      <div><small>今日每日包</small><strong>{{dailyLeft}} / {{limit}}</strong></div>
+      <div><small>今日签到</small><strong class="{{if !signed}}no{{/if}}">{{if signed}}已签到{{else}}#开包签到{{/if}}</strong></div>
+      <div><small>卡包</small><strong>{{packTotal}} 个</strong></div>
+    </div>
+
+    <h2>当前几率</h2>
+    <div class="rates">
+      {{each rates r}}
+      <div class="rate r-{{r.key}}"><b>{{r.rate}}%</b><span>{{r.name}} {{r.key}}</span></div>
+      {{/each}}
+    </div>
+
+    <h2>保底进度 · 连续没出的包数</h2>
+    {{each pity p}}
+    <div class="pity r-{{p.key}}">
+      <span class="pn">{{p.name}} {{p.key}}</span>
+      <span class="track"><i style="width: {{p.pct}}%"></i></span>
+      <span class="pv">{{p.cur}} / {{p.goal}}</span>
+    </div>
+    {{/each}}
+
+    <h2>我的卡包</h2>
+    {{if packs.length}}
+    <div class="packs">
+      {{each packs p}}
+      <div class="pack {{p.key}}"><b>{{p.name}}<em>×{{p.n}}</em></b><span>#开{{p.name}}</span></div>
+      {{/each}}
+    </div>
+    {{else}}
+    <div class="empty">还没有卡包。升级、达成成就、每天 #开包签到 都能获得。</div>
+    {{/if}}
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

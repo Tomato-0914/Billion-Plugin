@@ -1,0 +1,85 @@
+// 玩法自测：node tests/game.js
+import assert from 'node:assert/strict'
+import { mockRedis } from './mock-redis.js'
+
+globalThis.redis = mockRedis()
+const { openPack, signIn, loadUser, personOf } = await import('../model/game.js')
+const { listCards, getBag, takePack, addCard, today } = await import('../model/store.js')
+const { PACKS, findPack, rollDailyPack, REGION_PACKS } = await import('../model/packs.js')
+const { PITY, CARD_EXP, levelOf, MAX_LEVEL } = await import('../model/level.js')
+const { generatePerson } = await import('../model/person.js')
+
+// 包名解析
+assert.equal(findPack('稀有包'), 'rare')
+assert.equal(findPack('欧洲'), 'europe')
+assert.equal(findPack('大洋洲包'), 'oceania')
+assert.equal(findPack('签到'), null)
+
+// 大洲包只出该地区的人
+for (const k of REGION_PACKS) {
+  for (let i = 0; i < 300; i++) {
+    const p = generatePerson(Math.floor(Math.random() * 2 ** 48), 0, { regions: PACKS[k].regions })
+    const region = { cn: ['中国'], asia: ['中国', '东北亚', '南亚', '东南亚', '西亚北非'], europe: ['欧洲'], africa: ['非洲'], americas: ['美洲'], oceania: ['大洋洲'] }[k]
+    assert.ok(region.includes(p.region), `${k} 出了 ${p.region}`)
+  }
+}
+
+// 每日包变身比例
+const daily = {}
+for (let i = 0; i < 100000; i++) { const k = rollDailyPack(); daily[k] = (daily[k] || 0) + 1 }
+console.log('每日包变身', Object.entries(daily).map(([k, n]) => `${PACKS[k].name} ${(n / 1000).toFixed(1)}%`).join('，'))
+
+// 连开 3000 包：保底不超限，经验和卡片对得上
+const uid = 'test'
+const gaps = { 2: 0, 3: 0, 4: 0 }
+const maxGap = { 2: 0, 3: 0, 4: 0 }
+let notes = 0
+for (let i = 0; i < 3000; i++) {
+  const kind = i % 10 === 0 ? 'rare' : 'base'
+  const r = await openPack(uid, kind)
+  if (kind === 'rare') assert.ok(r.rarity >= 1, '稀有包出了普通')
+  for (const t of [2, 3, 4]) {
+    gaps[t] = r.rarity >= t ? 0 : gaps[t] + 1
+    maxGap[t] = Math.max(maxGap[t], gaps[t])
+  }
+  notes += r.notes.length
+}
+for (const t of [2, 3, 4]) assert.ok(maxGap[t] < PITY[t], `保底 ${t} 连续 ${maxGap[t]} 包没出`)
+const user = await loadUser(uid)
+const cards = await listCards(uid)
+assert.equal(cards.length, 3000)
+assert.equal(user.draws, 3000)
+assert.equal(user.exp, cards.reduce((s, c) => s + CARD_EXP[c.rarity], 0))
+assert.equal(user.lv, levelOf(user.exp).lv)
+const tiers = [0, 0, 0, 0, 0]
+for (const c of cards) tiers[c.rarity]++
+// 卡片能按卡包还原
+for (const c of cards.slice(0, 50)) assert.ok(personOf(c).name)
+const bag = await getBag(uid)
+const achieved = [...(globalThis.redis._kv.get(`Yz:billion:ach:${uid}`) || [])]
+console.log(`3000 包：Lv${user.lv}${user.lv === MAX_LEVEL ? '（满级）' : ''}，经验 ${user.exp}，各稀有度 ${tiers.join('/')}`)
+console.log(`最长连续未出：史诗 ${maxGap[2]}，传说 ${maxGap[3]}，神话 ${maxGap[4]}；提示 ${notes} 条`)
+console.log(`成就 ${achieved.length} 个：${achieved.join(' ')}`)
+console.log('获得卡包', JSON.stringify(bag))
+
+// 取卡包
+assert.equal(await takePack(uid, 'oceania'), (bag.oceania || 0) > 0)
+assert.equal(await takePack('nobody', 'rare'), false)
+assert.deepEqual(await getBag('nobody'), {})
+
+// 签到一天一次
+const k1 = await signIn('s')
+assert.ok(PACKS[k1])
+assert.equal(await signIn('s'), null)
+assert.equal((await loadUser('s')).sign, today())
+
+// 老玩家：有卡没有用户数据时按卡补经验，不补发等级奖励
+await addCard('old', 1, 4, 'base')
+await addCard('old', 2, 3)
+const old = await loadUser('old')
+assert.equal(old.exp, CARD_EXP[4] + CARD_EXP[3])
+assert.equal(old.draws, 2)
+assert.equal(old.lv, levelOf(old.exp).lv)
+assert.deepEqual(await getBag('old'), {})
+
+console.log('\n全部通过')

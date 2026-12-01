@@ -1,0 +1,24 @@
+// 测试用的内存 Redis，只实现插件用到的命令
+export function mockRedis () {
+  const kv = new Map()
+  const hash = k => { if (!kv.has(k)) kv.set(k, {}); return kv.get(k) }
+  return {
+    _kv: kv,
+    async get (k) { return kv.has(k) ? String(kv.get(k)) : null },
+    async set (k, v) { kv.set(k, v) },
+    async del (k) { kv.delete(k) },
+    async incr (k) { const v = Number(kv.get(k) || 0) + 1; kv.set(k, v); return v },
+    async decr (k) { const v = Number(kv.get(k) || 0) - 1; kv.set(k, v); return v },
+    async expire () {},
+    async hSet (k, f, v) {
+      const h = hash(k)
+      if (typeof f === 'object') Object.assign(h, Object.fromEntries(Object.entries(f).map(([a, b]) => [a, String(b)])))
+      else h[f] = String(v)
+    },
+    async hGet (k, f) { return kv.get(k)?.[f] ?? null },
+    async hGetAll (k) { return { ...(kv.get(k) || {}) } },
+    async hIncrBy (k, f, n) { const h = hash(k); h[f] = String(Number(h[f] || 0) + n); return Number(h[f]) },
+    async sMembers (k) { return [...(kv.get(k) || [])] },
+    async sAdd (k, list) { if (!kv.has(k)) kv.set(k, new Set()); for (const x of [].concat(list)) kv.get(k).add(x) }
+  }
+}

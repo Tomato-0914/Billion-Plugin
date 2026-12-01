@@ -1,6 +1,7 @@
 import { getConfig } from '../model/config.js'
 import { render } from '../model/render.js'
 import { rarityList } from '../model/view.js'
+import { PITY } from '../model/level.js'
 
 export class BillionHelp extends plugin {
   constructor () {
@@ -20,9 +21,17 @@ export class BillionHelp extends plugin {
     const groups = [{
       title: '开包与收藏',
       list: [
-        { cmd: '#开包', desc: `开一包，每天 ${limit} 包` },
+        { cmd: '#开包', desc: `每日包，每天 ${limit} 包，有几率变成特殊包` },
+        { cmd: '#开稀有包', desc: '开卡包里的包，换成别的包名同理' },
         { cmd: '#卡册', desc: '看收集情况，#卡册2 翻页' },
-        { cmd: '#卡片 编号', desc: '查看自己的某张卡' },
+        { cmd: '#卡片 编号', desc: '查看自己的某张卡' }
+      ]
+    }, {
+      title: '养成',
+      list: [
+        { cmd: '#卡包', desc: '等级、当前几率、保底进度、卡包' },
+        { cmd: '#开包签到', desc: '每天领一个特殊卡包' },
+        { cmd: '#开包成就', desc: '成就进度，达成送卡包' },
         { cmd: '#开包帮助', desc: '就是这张图' }
       ]
     }]
@@ -39,7 +48,10 @@ export class BillionHelp extends plugin {
       limit,
       groups,
       rarities: rarityList(),
-      grades: ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX']
+      grades: ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX'],
+      pity2: PITY[2],
+      pity3: PITY[3],
+      pity4: PITY[4]
     }, this.e.isMaster ? 'master' : 'help')
     if (img) {
       await this.reply(img)
@@ -49,6 +61,7 @@ export class BillionHelp extends plugin {
       '【众生图鉴】从人类历史上出生过的一千多亿人里，随机抽出一个人',
       ...groups.flatMap(g => g.list.map(c => `${c.cmd}　${c.desc}`)),
       '稀有度：普通 / 稀有 / 史诗 / 传说 / 神话',
+      `保底：${PITY[2]} 包史诗，${PITY[3]} 包传说，${PITY[4]} 包神话`,
       '能力评级：E D C B A S SS SSS EX'
     ].join('\n'))
     return true

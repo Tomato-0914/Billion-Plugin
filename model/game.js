@@ -1,0 +1,88 @@
+// 开包、等级、保底、签到、成就的核心逻辑
+import { generatePerson, rollRarity } from './person.js'
+import { RARITIES } from './data.js'
+import { newId } from './rng.js'
+import { PACKS, levelRewards, rollSignPack, packListText } from './packs.js'
+import { CARD_EXP, PITY, levelOf, levelWeights } from './level.js'
+import { ACHIEVEMENTS, collectStats } from './achieve.js'
+import {
+  today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved
+} from './store.js'
+
+// 卡片记录 -> 人
+export const personOf = c => generatePerson(c.id, c.rarity, { regions: PACKS[c.pack]?.regions })
+
+export async function loadUser (uid) {
+  let user = await getUser(uid)
+  if (!user) {
+    // 等级上线前就有卡的人：按已有卡片补经验，不补发等级奖励
+    const cards = await listCards(uid)
+    const exp = cards.reduce((sum, c) => sum + CARD_EXP[c.rarity], 0)
+    user = { exp, draws: cards.length, lv: levelOf(exp).lv, p2: 0, p3: 0, p4: 0, sign: '' }
+    await saveUser(uid, user)
+  }
+  return user
+}
+
+// 开一包 kind（卡包的扣除由调用方负责），返回 { person, id, rarity, kind, notes }
+export async function openPack (uid, kind) {
+  const user = await loadUser(uid)
+  const pack = PACKS[kind]
+  const floor = pack.floor || 0
+
+  // 保底：本包算上之后连续没出过的包数
+  const counts = { 2: user.p2 + 1, 3: user.p3 + 1, 4: user.p4 + 1 }
+  const pity = [4, 3, 2].find(t => counts[t] >= PITY[t]) || 0
+  const min = Math.max(floor, pity)
+  const weights = levelWeights(levelOf(user.exp).lv).map((w, i) => i < min ? 0 : w)
+  const rarity = rollRarity(Math.random, weights)
+  const id = newId()
+  await addCard(uid, id, rarity, kind)
+
+  for (const t of [2, 3, 4]) user[`p${t}`] = rarity >= t ? 0 : counts[t]
+  user.exp += CARD_EXP[rarity]
+  user.draws++
+
+  const notes = []
+  if (pity > floor) notes.push(`触发保底：${RARITIES[pity].name}`)
+
+  // 升级奖励
+  const { lv } = levelOf(user.exp)
+  const levelPacks = []
+  while (user.lv < lv) {
+    user.lv++
+    levelPacks.push(...levelRewards(user.lv))
+  }
+  if (levelPacks.length) notes.push(`升到 Lv${lv}！获得 ${packListText(levelPacks)}`)
+  await saveUser(uid, user)
+
+  const done = await checkAchievements(uid, user)
+  for (const a of done) notes.push(`达成成就【${a.name}】，获得 ${packListText(a.reward)}`)
+  await addPacks(uid, [...levelPacks, ...done.flatMap(a => a.reward)])
+
+  return { person: generatePerson(id, rarity, { regions: pack.regions }), id, rarity, kind, notes }
+}
+
+// 新达成的成就（已记录为达成，奖励由调用方发）
+export async function checkAchievements (uid, user) {
+  const { stats, achieved } = await achievementState(uid, user)
+  const fresh = ACHIEVEMENTS.filter(a => !achieved.has(a.id) && a.value(stats) >= a.goal)
+  await addAchieved(uid, fresh.map(a => a.id))
+  return fresh
+}
+
+export async function achievementState (uid, user) {
+  const people = (await listCards(uid)).map(personOf)
+  return { stats: collectStats(people, user.draws), achieved: await getAchieved(uid) }
+}
+
+// 签到：今天签过返回 null，否则返回送的卡包
+export async function signIn (uid) {
+  const user = await loadUser(uid)
+  if (user.sign === today()) return null
+  user.sign = today()
+  const kind = rollSignPack()
+  await saveUser(uid, user)
+  await addPacks(uid, [kind])
+  return kind
+}

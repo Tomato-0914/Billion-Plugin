@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}common.css">
+  <link rel="stylesheet" href="{{pluResPath}}achieve/achieve.css">
+</head>
+<body>
+<div id="container">
+  <div class="panel">
+    <div class="top">
+      <h1>{{owner}}的成就</h1>
+      <div class="n">{{done}}<small> / {{total}}</small></div>
+    </div>
+    {{each groups g}}
+    <h2>{{g.title}}</h2>
+    <div class="list">
+      {{each g.list a}}
+      <div class="ach{{if a.done}} done{{/if}}">
+        <b>{{a.name}}</b>
+        {{if a.progress && !a.done}}<span class="pg">{{a.progress}}</span>{{/if}}
+        <div class="d">{{a.desc}}</div>
+        <div class="rw">奖励 <em>{{a.reward}}</em></div>
+        {{if !a.done}}<span class="track"><i style="width: {{a.pct}}%"></i></span>{{/if}}
+      </div>
+      {{/each}}
+    </div>
+    {{/each}}
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

@@ -32,6 +32,12 @@ export const REGIONS = {
   oc: '大洋洲'
 }
 
+// 现代人类到达各地区的大致年份，更早的年代不会出生在那里
+export const REGION_FROM = {
+  af: -Infinity, wa: -100000, sa: -65000, sea: -60000, cn: -60000,
+  oc: -50000, eu: -45000, nea: -38000, am: -15000
+}
+
 // 各时期出生人口的地区占比（%），[截止年, {地区: 占比}]
 export const REGION_SHARES = [
   [-8000, { af: 30, wa: 10, eu: 10, sa: 15, cn: 12, sea: 10, nea: 3, am: 7, oc: 3 }],

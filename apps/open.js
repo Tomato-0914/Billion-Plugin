@@ -1,17 +1,28 @@
-import { generatePerson, rollRarity, yearText } from '../model/person.js'
+import { yearText } from '../model/person.js'
 import { RARITIES } from '../model/data.js'
-import { newId } from '../model/rng.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, addCard, getCard, listCards } from '../model/store.js'
+import { useDaily, getCard, listCards, getBag, takePack } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, livedText } from '../model/view.js'
+import { PACKS, findPack, rollDailyPack, packListText } from '../model/packs.js'
+import { openPack, personOf } from '../model/game.js'
+import { withLock } from '../model/lock.js'
 
 const PAGE_SIZE = 15
+const PACK_NAMES = Object.values(PACKS).map(p => p.name.replace(/包$/, '')).join('|')
 
 const ownerName = e => e.sender?.card || e.sender?.nickname || '旅人'
 
 const spanText = years => years >= 10000 ? `${+(years / 10000).toFixed(1)} 万年` : `${years} 年`
+
+// 卡包里有什么、怎么开
+export const bagHint = bag => {
+  const kinds = Object.keys(bag)
+  if (!kinds.length) return ''
+  const list = kinds.flatMap(k => Array(bag[k]).fill(k))
+  return `卡包里还有：${packListText(list)}\n发送 #开${PACKS[kinds[0]].name} 打开`
+}
 
 export class BillionOpen extends plugin {
   constructor () {
@@ -22,6 +33,7 @@ export class BillionOpen extends plugin {
       priority: 500,
       rule: [
         { reg: '^#?开包$', fnc: 'open' },
+        { reg: `^#?开(包\\s*)?(${PACK_NAMES})包?$`, fnc: 'open' },
         { reg: '^#?(我的)?卡册\\s*\\d*$', fnc: 'album' },
         { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' }
       ]
@@ -29,23 +41,53 @@ export class BillionOpen extends plugin {
   }
 
   async open () {
+    const uid = this.e.user_id
+    const name = this.e.msg.replace(/^#?开(包\s*)?/, '')
+    const kind = name ? findPack(name) : 'base'
+    if (!kind) return false
+    await withLock(uid, () => kind === 'base' ? this.openDaily() : this.openFromBag(kind),
+      () => this.reply('上一包还没开完，稍等一下'))
+    return true
+  }
+
+  // 每日包：有几率变成特殊包
+  async openDaily () {
+    const uid = this.e.user_id
     const cfg = getConfig()
     const limit = Number(cfg.dailyLimit) || 3
     const free = cfg.masterNoLimit && this.e.isMaster
-    const used = free ? 0 : await useDaily(this.e.user_id, limit)
+    const used = free ? 0 : await useDaily(uid, limit)
     if (used === false) {
-      await this.reply(`今天的 ${limit} 包已经开完了，明天再来吧`)
-      return true
+      const hint = bagHint(await getBag(uid))
+      await this.reply(`今天的 ${limit} 包已经开完了\n${hint || '明天再来吧，也可以发 #开包签到 领一个卡包'}`)
+      return
     }
-    const rarity = rollRarity()
-    const id = newId()
-    await addCard(this.e.user_id, id, rarity)
-    await this.reply('开包中…')
-    const p = generatePerson(id, rarity)
-    const tip = free ? '主人不限次数' : `今日还剩 ${limit - used} 包`
-    const img = await render('card', cardView(p, { owner: ownerName(this.e), time: Date.now() }), this.e.user_id)
-    await this.reply(img ? [img, tip] : `${cardText(p)}\n—— ${tip}`)
-    return true
+    const kind = rollDailyPack()
+    const tips = kind === 'base' ? [] : [`这一包变成了【${PACKS[kind].name}】！`]
+    await this.sendOpen(kind, tips, free ? '主人不限次数' : `今日还剩 ${limit - used} 包`)
+  }
+
+  async openFromBag (kind) {
+    const uid = this.e.user_id
+    if (!await takePack(uid, kind)) {
+      const hint = bagHint(await getBag(uid))
+      await this.reply(`你没有${PACKS[kind].name}${hint ? '\n' + hint : '\n升级、达成成就、#开包签到 都能获得卡包'}`)
+      return
+    }
+    const left = (await getBag(uid))[kind] || 0
+    await this.sendOpen(kind, [], left ? `还剩 ${left} 个${PACKS[kind].name}` : '')
+  }
+
+  async sendOpen (kind, tips, footer) {
+    await this.reply(`${kind === 'base' ? '' : PACKS[kind].name}开包中…`)
+    const { person, notes } = await openPack(this.e.user_id, kind)
+    const text = [...tips, ...notes, footer].filter(Boolean).join('\n')
+    const img = await render('card', cardView(person, {
+      owner: ownerName(this.e),
+      time: Date.now(),
+      pack: kind === 'base' ? '' : PACKS[kind].name
+    }), this.e.user_id)
+    await this.reply(img ? (text ? [img, text] : img) : `${cardText(person)}${text ? '\n—— ' + text.replace(/\n/g, '\n—— ') : ''}`)
   }
 
   async album () {
@@ -55,7 +97,7 @@ export class BillionOpen extends plugin {
       return true
     }
     // 稀有度高的在前，同稀有度按最强一项排，再按获得时间
-    const people = cards.map(c => ({ ...c, p: generatePerson(c.id, c.rarity) }))
+    const people = cards.map(c => ({ ...c, p: personOf(c) }))
       .sort((a, b) => b.rarity - a.rarity || a.p.attrs[a.p.best].p - b.p.attrs[b.p.best].p || b.time - a.time)
       .map(c => c.p)
     const pages = Math.ceil(people.length / PAGE_SIZE)
@@ -107,8 +149,12 @@ export class BillionOpen extends plugin {
       return true
     }
     await this.reply('正在取出卡片…')
-    const p = generatePerson(id, card.rarity)
-    const img = await render('card', cardView(p, { owner: ownerName(this.e), time: card.time }), this.e.user_id)
+    const p = personOf({ id, ...card })
+    const img = await render('card', cardView(p, {
+      owner: ownerName(this.e),
+      time: card.time,
+      pack: card.pack === 'base' ? '' : PACKS[card.pack]?.name
+    }), this.e.user_id)
     await this.reply(img || cardText(p))
     return true
   }

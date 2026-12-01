@@ -1,6 +1,6 @@
 import { makeRng, pickWeighted, pick } from './rng.js'
 import {
-  BIRTH_SEGMENTS, BIRTH_CAP, DEATH_CAP, HUMANS_EVER, REGIONS, REGION_SHARES, PLACES,
+  BIRTH_SEGMENTS, BIRTH_CAP, DEATH_CAP, HUMANS_EVER, REGIONS, REGION_SHARES, REGION_FROM, PLACES,
   CN_ERAS, JP_ERAS, WORLD_ERAS, ANCIENT_NAME, CN_SURNAMES, CN_GIVEN, WORLD_NAMES,
   JOBS, STANDOUT_JOBS, ATTRS, RARITIES, GRADES, FAMILY_FIRST
 } from './data.js'
@@ -37,17 +37,27 @@ const findEra = (list, year) => {
   return name
 }
 
-// 寿命（月）：婴儿、儿童夭折率按时代给，成年后死亡率按冈珀茨规律每 8 年翻倍
+// 寿命（月）：婴儿、儿童夭折率按时代给；15 岁后死亡率 = 意外与疾病（固定）+ 衰老（每 8 年翻倍，Gompertz-Makeham）
+const AGING_A = 0.0006
+const AGING_B = Math.LN2 / 8
 function lifespanMonths (r, year) {
-  const [infant, child, adultA] = year < -8000
+  const [infant, child, accident] = year < -8000
     ? [0.28, 0.25, 0.02]
-    : year < 1800 ? [0.25, 0.22, 0.012] : year < 1900 ? [0.2, 0.15, 0.009] : [0.12, 0.08, 0.005]
+    : year < 1800 ? [0.25, 0.22, 0.012] : year < 1900 ? [0.2, 0.15, 0.008] : [0.12, 0.08, 0.004]
   const u = r()
   if (u < infant) return Math.floor(r() * 12)
   if (u < infant + child) return 12 + Math.floor(r() * 14 * 12)
-  const B = Math.LN2 / 8
-  const t = Math.log(1 - B * Math.log(1 - r()) / adultA) / B
-  return Math.min(110 * 12, Math.floor((15 + t) * 12))
+  // 生存函数 S(t) = exp(-λt - A/B(e^{Bt}-1))，用一个随机数二分求 S(t) = v
+  const target = -Math.log(1 - r())
+  const hazard = t => accident * t + AGING_A / AGING_B * (Math.exp(AGING_B * t) - 1)
+  let lo = 0
+  let hi = 95
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2
+    if (hazard(mid) < target) lo = mid
+    else hi = mid
+  }
+  return Math.floor((15 + lo) * 12)
 }
 
 const logUniform = (r, [lo, hi]) => Math.exp(Math.log(lo) + r() * (Math.log(hi) - Math.log(lo)))
@@ -103,11 +113,16 @@ function makeName (r, region, place, year, sex) {
 const N_LINES = ['平凡而真实的一生', '历史没有记下的名字', '千千万万普通人中的一个', '一生都在为生计奔忙', '他的故事只有家人记得']
 
 // 由编号和稀有度生成一个人，结果完全由参数决定
-export function generatePerson (id, rarity) {
+// regions：只从这些地区里出（大洲包用），卡包的地区定义改了会让旧卡变样，只能加新包不能改旧包
+export function generatePerson (id, rarity, { regions = null } = {}) {
   const r = makeRng(id)
-  const year = birthYear(r)
+  let year = birthYear(r)
+  if (regions) while (!regions.some(k => year >= REGION_FROM[k])) year = birthYear(r)
   const shares = REGION_SHARES.find(([until]) => year < until)[1]
-  const region = pickWeighted(r, Object.entries(shares))
+  const allowed = k => year >= REGION_FROM[k] && (!regions || regions.includes(k))
+  let region = pickWeighted(r, Object.entries(shares))
+  // 那时还没有人到达，或者不在卡包范围内：在允许的地区里重抽（只有这种情况多用一次随机数，其他卡不受影响）
+  if (!allowed(region)) region = pickWeighted(r, Object.entries(shares).filter(([k]) => allowed(k)))
   const place = pickWeighted(r, PLACES[region].filter(([, , from]) => year >= from))
   const era = region === 'cn'
     ? findEra(CN_ERAS, year)
