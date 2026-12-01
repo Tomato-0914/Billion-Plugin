@@ -15,8 +15,7 @@ export class BillionOpen extends plugin {
       rule: [
         { reg: '^#?开包$', fnc: 'open' },
         { reg: '^#?(我的)?卡册$', fnc: 'album' },
-        { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' },
-        { reg: '^#?(开包|众生图鉴)(帮助|说明)$', fnc: 'help' }
+        { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' }
       ]
     })
   }
@@ -69,19 +68,6 @@ export class BillionOpen extends plugin {
       return true
     }
     await this.reply(cardText(generatePerson(id, rarity)), true)
-    return true
-  }
-
-  async help () {
-    const limit = Number(getConfig().dailyLimit) || 3
-    await this.reply([
-      '【众生图鉴】从人类历史上出生过的一千多亿人里，随机抽出一个人',
-      `#开包　开一包（每天 ${limit} 包）`,
-      '#卡册　看收集情况',
-      '#卡片 编号　查看某张卡',
-      '稀有度：普通 / 稀有 / 史诗 / 传说 / 神话',
-      '能力评级：E D C B A S SS SSS EX'
-    ].join('\n'))
     return true
   }
 }

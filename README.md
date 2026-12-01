@@ -7,7 +7,7 @@ TRSS-Yunzai 插件：从人类历史上出生过的一千多亿人里开包，�
 
 ```bash
 cd Yunzai
-git clone https://github.com/Tomato-0914/billion-plugin.git ./plugins/billion-plugin
+git clone https://github.com/Tomato-0914/Billion-Plugin.git ./plugins/Billion-Plugin
 ```
 
 重启 Yunzai。无额外依赖。
@@ -20,6 +20,8 @@ git clone https://github.com/Tomato-0914/billion-plugin.git ./plugins/billion-pl
 | `#卡册` | 看收集情况 |
 | `#卡片 编号` | 查看自己的某张卡 |
 | `#开包帮助` | 帮助 |
+| `#开包更新` | 主人：拉取更新，PM2 运行时自动重启 |
+| `#开包强制更新` | 主人：放弃本地对代码的改动后更新（`config.yaml` 不受影响） |
 
 ## 设置
 

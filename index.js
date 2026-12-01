@@ -1,6 +1,8 @@
 import fs from 'node:fs'
+import path from 'node:path'
+import { PLUGIN_ROOT } from './model/path.js'
 
-const files = fs.readdirSync('./plugins/billion-plugin/apps').filter(file => file.endsWith('.js'))
+const files = fs.readdirSync(path.join(PLUGIN_ROOT, 'apps')).filter(file => file.endsWith('.js'))
 
 let ret = []
 files.forEach(file => ret.push(import(`./apps/${file}`)))
