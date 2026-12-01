@@ -1,7 +1,8 @@
 import { RARITIES } from '../model/data.js'
 import { render } from '../model/render.js'
 import { CARD_EXP, levelOf } from '../model/level.js'
-import { listCards, getUser, groupMembers, memberName, trackMember } from '../model/store.js'
+import { listCards, getUser, groupMembers, memberName, isMerged } from '../model/store.js'
+import { prepare } from '../model/game.js'
 
 const TOP = 10
 
@@ -23,9 +24,11 @@ export class BillionRank extends plugin {
       await this.reply('排行只能在群里看')
       return true
     }
-    await trackMember(this.e)
+    await prepare(this.e)
     const rows = []
     for (const uid of await groupMembers(this.e.group_id)) {
+      // 绑定 QQ 后已并入 QQ 号的旧 openid 不再单独上榜
+      if (await isMerged(uid)) continue
       const cards = await listCards(uid)
       if (!cards.length) continue
       const tiers = [0, 0, 0, 0, 0]

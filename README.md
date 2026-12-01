@@ -49,6 +49,8 @@ git clone https://github.com/Tomato-0914/Billion-Plugin.git ./plugins/Billion-Pl
 
 ## 说明
 
+- QQBot：用户绑定 QQ 后，QQBot-Plugin 会把 `e.user_id` 换成 QQ 号，两个协议端共用一份卡册；绑定前用 openid 玩的卡片、卡包、经验、成就会在绑定后第一次使用时自动并入（只并一次，旧数据保留）。
+
 - 出生年代按历史出生人数加权（PRB 公开估算），只抽 1930 年前出生、2024 年前已经去世的人；人物全部由程序生成，并非真实记录。
 - 同一编号永远生成同一个人，Redis 里只存编号、稀有度和卡包，键名见 `model/store.js`。
 - 自测：`npm test`（人物生成分布 + 玩法模拟）

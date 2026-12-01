@@ -1,11 +1,11 @@
 import { RARITIES } from '../model/data.js'
 import { getConfig } from '../model/config.js'
-import { getBag, dailyUsed, today, trackMember } from '../model/store.js'
+import { getBag, dailyUsed, today } from '../model/store.js'
 import { render } from '../model/render.js'
 import { PACKS, PACK_KEYS, packListText } from '../model/packs.js'
 import { PITY, levelOf, levelWeights, levelBoost, weightRates } from '../model/level.js'
 import { ACHIEVEMENTS } from '../model/achieve.js'
-import { loadUser, signIn, achievementState } from '../model/game.js'
+import { loadUser, signIn, achievementState, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
 
 const ownerName = e => e.sender?.card || e.sender?.nickname || '旅人'
@@ -26,8 +26,13 @@ export class BillionBag extends plugin {
     })
   }
 
+  async prepare () {
+    const n = await prepare(this.e)
+    if (n) await this.reply(`已把你绑定 QQ 前在官方机器人上的 ${n} 张卡和卡包并入卡册`)
+  }
+
   async bag () {
-    await trackMember(this.e)
+    await this.prepare()
     const uid = this.e.user_id
     const user = await loadUser(uid)
     const bag = await getBag(uid)
@@ -73,7 +78,7 @@ export class BillionBag extends plugin {
   }
 
   async sign () {
-    await trackMember(this.e)
+    await this.prepare()
     const uid = this.e.user_id
     await withLock(uid, async () => {
       const kind = await signIn(uid)
@@ -87,6 +92,7 @@ export class BillionBag extends plugin {
   }
 
   async achieve () {
+    await this.prepare()
     const uid = this.e.user_id
     const user = await loadUser(uid)
     const { stats, achieved } = await achievementState(uid, user)

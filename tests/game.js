@@ -105,4 +105,30 @@ assert.equal(old.draws, 2)
 assert.equal(old.lv, levelOf(old.exp).lv)
 assert.deepEqual(await getBag('old'), {})
 
+// QQBot 绑定 QQ 后合并 openid 下的数据
+globalThis.logger = { mark () {}, error: console.error }
+const { prepare } = await import('../model/game.js')
+const { useDaily, dailyUsed, isMerged } = await import('../model/store.js')
+for (let i = 0; i < 5; i++) await openPack('OPENID_A', 'base')
+await signIn('OPENID_A')
+await useDaily('OPENID_A', 3)
+await useDaily('OPENID_A', 3)
+await openPack('123456789', 'rare')
+const before = { a: await loadUser('OPENID_A'), q: await loadUser('123456789'), bag: await getBag('OPENID_A') }
+// 未绑定：user_id 就是 openid，不合并
+assert.equal(await prepare({ user_id: 'OPENID_A', _raw_user_id: 'OPENID_A' }), 0)
+// 绑定后
+assert.equal(await prepare({ user_id: '123456789', _raw_user_id: 'OPENID_A' }), 5)
+const merged = await loadUser('123456789')
+assert.equal((await listCards('123456789')).length, 6)
+assert.equal(merged.exp, before.a.exp + before.q.exp)
+assert.equal(merged.draws, 6)
+const bagQ = await getBag('123456789')
+for (const [k, n] of Object.entries(before.bag)) assert.ok(bagQ[k] >= n, '卡包没并过来')
+assert.equal(await dailyUsed('123456789'), 2)
+assert.ok(await isMerged('OPENID_A'))
+// 只合并一次，旧数据保留
+assert.equal(await prepare({ user_id: '123456789', _raw_user_id: 'OPENID_A' }), 0)
+assert.equal((await listCards('OPENID_A')).length, 5)
+
 console.log('\n全部通过')

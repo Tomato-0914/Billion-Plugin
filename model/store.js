@@ -6,6 +6,7 @@
 // Yz:billion:daily:{用户}:{日期}   今日已开包数
 // Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
 // Yz:billion:names               hash  用户 -> 最近一次的昵称
+// Yz:billion:merged:{openid}     QQBot 用户绑定 QQ 后，openid 下的数据已并入的 QQ 号（旧数据保留不删）
 const PREFIX = 'Yz:billion'
 
 export const today = () => {
@@ -115,4 +116,36 @@ export async function groupMembers (gid) {
 
 export async function memberName (uid) {
   return await redis.hGet(`${PREFIX}:names`, String(uid)) || ''
+}
+
+// ---- QQBot openid 合并 ----
+// 抢到合并资格返回 true（同一个 openid 只合并一次）
+export async function claimMerge (openid, uin) {
+  return await redis.set(`${PREFIX}:merged:${openid}`, String(uin), { NX: true }) === 'OK'
+}
+
+export async function isMerged (uid) {
+  return !!await redis.get(`${PREFIX}:merged:${uid}`)
+}
+
+export async function copyCards (from, to) {
+  const all = await redis.hGetAll(`${PREFIX}:cards:${from}`)
+  if (all && Object.keys(all).length) await redis.hSet(`${PREFIX}:cards:${to}`, all)
+  return Object.keys(all || {}).length
+}
+
+export async function addAchievedFrom (from, to) {
+  const ids = await redis.sMembers(`${PREFIX}:ach:${from}`)
+  if (ids.length) await redis.sAdd(`${PREFIX}:ach:${to}`, ids)
+}
+
+// 今日已开包数取两边较大的，合并不会多出次数
+export async function mergeDaily (from, to) {
+  const a = await dailyUsed(from)
+  const b = await dailyUsed(to)
+  if (a > b) {
+    const key = `${PREFIX}:daily:${to}:${today()}`
+    await redis.set(key, String(a))
+    await redis.expire(key, 2 * 24 * 3600)
+  }
 }

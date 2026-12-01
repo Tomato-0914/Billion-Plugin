@@ -7,7 +7,8 @@ import { CARD_EXP, PITY, FAMOUS_SHARE, FAMOUS_PACK_UR, levelOf, levelWeights } f
 import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
-  today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved
+  today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved, getBag,
+  trackMember, claimMerge, copyCards, addAchievedFrom, mergeDaily
 } from './store.js'
 
 // 卡片记录 -> 人
@@ -97,4 +98,48 @@ export async function signIn (uid) {
   await saveUser(uid, user)
   await addPacks(uid, [kind])
   return kind
+}
+
+// QQBot 用户绑定 QQ 后，QQBot-Plugin 会把 e.user_id 换成 QQ 号，openid 放在 e._raw_user_id。
+// 绑定前用 openid 玩的数据，第一次用 QQ 号时并过来（只并一次，旧数据保留）
+export async function mergeOpenid (e) {
+  const openid = String(e._raw_user_id || '')
+  const uin = String(e.user_id || '')
+  if (!openid || openid === uin || !/^\d{5,12}$/.test(uin)) return 0
+  const old = await getUser(openid)
+  const oldCards = await listCards(openid)
+  if (!old && !oldCards.length) return 0
+  if (!await claimMerge(openid, uin)) return 0
+
+  const from = await loadUser(openid)
+  const to = await loadUser(uin)
+  const n = await copyCards(openid, uin)
+  await saveUser(uin, {
+    exp: from.exp + to.exp,
+    draws: from.draws + to.draws,
+    // 已发过奖励的等级取较高的，合并后超出的等级下次开包时补发
+    lv: Math.max(from.lv, to.lv),
+    p2: Math.min(from.p2, to.p2),
+    p3: Math.min(from.p3, to.p3),
+    p4: Math.min(from.p4, to.p4),
+    sign: [from.sign, to.sign].sort().pop()
+  })
+  const bag = await getBag(openid)
+  await addPacks(uin, Object.entries(bag).flatMap(([k, c]) => Array(c).fill(k)))
+  await addAchievedFrom(openid, uin)
+  await mergeDaily(openid, uin)
+  logger.mark(`[众生图鉴] QQBot 用户 ${openid} 已绑定 ${uin}，合并 ${n} 张卡`)
+  return n
+}
+
+// 每个指令开头调用：合并绑定前的数据、记录群成员
+export async function prepare (e) {
+  let merged = 0
+  try {
+    merged = await mergeOpenid(e)
+  } catch (err) {
+    logger.error(`[众生图鉴] 合并 QQBot 数据失败：${err.message}`)
+  }
+  await trackMember(e)
+  return merged
 }

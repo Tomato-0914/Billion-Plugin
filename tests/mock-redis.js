@@ -5,7 +5,11 @@ export function mockRedis () {
   return {
     _kv: kv,
     async get (k) { return kv.has(k) ? String(kv.get(k)) : null },
-    async set (k, v) { kv.set(k, v) },
+    async set (k, v, opt = {}) {
+      if (opt.NX && kv.has(k)) return null
+      kv.set(k, v)
+      return 'OK'
+    },
     async del (k) { kv.delete(k) },
     async incr (k) { const v = Number(kv.get(k) || 0) + 1; kv.set(k, v); return v },
     async decr (k) { const v = Number(kv.get(k) || 0) - 1; kv.set(k, v); return v },

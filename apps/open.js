@@ -2,11 +2,11 @@ import { yearText } from '../model/person.js'
 import { RARITIES } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, getCard, listCards, getBag, takePack, trackMember } from '../model/store.js'
+import { useDaily, getCard, listCards, getBag, takePack } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, livedText } from '../model/view.js'
 import { PACKS, findPack, rollDailyPack, packListText } from '../model/packs.js'
-import { openPack, personOf } from '../model/game.js'
+import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
 
 const PAGE_SIZE = 15
@@ -40,12 +40,18 @@ export class BillionOpen extends plugin {
     })
   }
 
+  // 合并 QQBot 绑定前的数据、记录群成员
+  async prepare () {
+    const n = await prepare(this.e)
+    if (n) await this.reply(`已把你绑定 QQ 前在官方机器人上的 ${n} 张卡和卡包并入卡册`)
+  }
+
   async open () {
     const uid = this.e.user_id
     const name = this.e.msg.replace(/^#?开(包\s*)?/, '')
     const kind = name ? findPack(name) : 'base'
     if (!kind) return false
-    await trackMember(this.e)
+    await this.prepare()
     await withLock(uid, () => kind === 'base' ? this.openDaily() : this.openFromBag(kind),
       () => this.reply('上一包还没开完，稍等一下'))
     return true
@@ -92,7 +98,7 @@ export class BillionOpen extends plugin {
   }
 
   async album () {
-    await trackMember(this.e)
+    await this.prepare()
     const cards = await listCards(this.e.user_id)
     if (!cards.length) {
       await this.reply('卡册还是空的，发送 #开包 抽第一张吧')
@@ -145,6 +151,7 @@ export class BillionOpen extends plugin {
   }
 
   async detail () {
+    await this.prepare()
     const id = Number(this.e.msg.match(/\d+/)[0])
     const card = await getCard(this.e.user_id, id)
     if (!card) {
