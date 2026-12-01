@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{resPath}}common.css">
+  <link rel="stylesheet" href="{{resPath}}album/album.css">
+</head>
+<body>
+<div id="container">
+  <div class="album">
+    <div class="top">
+      <div>
+        <h1>{{owner}}的卡册</h1>
+        <div class="sub">来自 {{regions}} 个地区 · 跨越 {{span}}</div>
+      </div>
+      <div class="total">{{total}}<small>张</small></div>
+    </div>
+    <div class="counts">
+      {{each counts c}}
+      <div class="count r-{{c.key}}"><b>{{c.n}}</b><span>{{c.name}} {{c.key}}</span></div>
+      {{/each}}
+    </div>
+    <div class="facts">
+      {{each facts f}}
+      <div class="fact"><small>{{f.label}}</small><strong>{{f.name}}</strong><em>{{f.note}}</em></div>
+      {{/each}}
+    </div>
+    <div class="list">
+      {{each rows c}}
+      <div class="row r-{{c.rarity}}">
+        <span class="chip r-{{c.rarity}}">{{c.rarity}}</span>
+        <div class="main">
+          <div class="nm">{{c.name}}</div>
+          <div class="mt">{{c.meta}}</div>
+        </div>
+        <div class="side">
+          {{if c.best}}<div class="bt">{{c.best}} · {{c.rank}}</div>{{/if}}
+          <div class="id">编号 {{c.id}}</div>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    <div class="pager">第 <b>{{page}}</b> / {{pages}} 页{{if page < pages}} · 发送 #卡册{{page + 1}} 翻页{{/if}} · #卡片 编号 看详情</div>
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

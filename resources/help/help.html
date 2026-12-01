@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{resPath}}common.css">
+  <link rel="stylesheet" href="{{resPath}}help/help.css">
+</head>
+<body>
+<div id="container">
+  <div class="help">
+    <h1><span>众生图鉴</span></h1>
+    <div class="intro">从人类历史上出生过的一千多亿人里，随机抽出一个人。<br>每人每天 {{limit}} 包，每包一张卡。</div>
+    {{each groups g}}
+    <div class="group">
+      <h2>{{g.title}}</h2>
+      <div class="cmds">
+        {{each g.list c}}
+        <div class="cmd"><b>{{c.cmd}}</b><span>{{c.desc}}</span></div>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+    <div class="group">
+      <h2>稀有度 · 出现几率</h2>
+      <div class="rarities">
+        {{each rarities r}}
+        <div class="rar r-{{r.key}}"><b>{{r.name}} {{r.key}}</b><span>{{r.rate}}%</span></div>
+        {{/each}}
+      </div>
+    </div>
+    <div class="group">
+      <h2>能力评级 · 由低到高</h2>
+      <div class="grades">
+        {{each grades g}}<span class="g-{{g}}">{{g}}</span>{{/each}}
+      </div>
+      <div class="note">评级按全人类排名：S 为前 1%，SS 前万分之一，SSS 前百万分之一，EX 是有史以来最顶尖的约千人。<br>卡上的人物均由程序生成，并非真实历史记录。</div>
+    </div>
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{resPath}}common.css">
+  <link rel="stylesheet" href="{{resPath}}card/card.css">
+</head>
+<body>
+<div id="container" class="r-{{rarity}}">
+  <div class="card">
+    <div class="head">
+      <div class="seal">{{seal}}</div>
+      <div class="title">
+        <span class="chip">{{rarityName}} {{rarity}}</span>
+        <div class="name">{{name}}</div>
+        <div class="meta">{{each meta m}}<span>{{m}}</span>{{/each}}</div>
+      </div>
+    </div>
+    <div class="life">
+      <div class="years">
+        <span>{{born}} 生</span>
+        <span>{{if died}}{{died}} 卒{{else}}享年 {{lived}}{{/if}}</span>
+      </div>
+      <div class="bar"><i style="width: {{agePos}}%"></i><b style="left: {{agePos}}%"></b></div>
+      <div class="stats">
+        <div><small>抽到时</small><strong>{{ageNow}}</strong></div>
+        <div><small>还能活</small><strong>{{left}}</strong></div>
+        <div><small>享年</small><strong>{{lived}}</strong></div>
+      </div>
+    </div>
+    <div class="attrs">
+      {{each attrs a}}
+      <div class="attr{{if a.best}} best{{/if}}">
+        <span class="an">{{a.name}}</span>
+        <span class="track"><i style="width: {{a.width}}%"></i></span>
+        <span class="grade g-{{a.grade}}">{{a.grade}}</span>
+      </div>
+      {{/each}}
+    </div>
+    <div class="line">{{line}}</div>
+    <div class="foot">
+      <span>编号 {{id}}</span>
+      <span>{{owner}}{{if owner && date}} · {{/if}}{{date}}</span>
+    </div>
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

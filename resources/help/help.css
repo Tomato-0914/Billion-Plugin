@@ -1,0 +1,17 @@
+.help { border-radius: 18px; padding: 24px 22px; background: linear-gradient(160deg, #1d2029, #171920); border: 1px solid #2c303b; }
+.help h1 { font-size: 30px; font-weight: 800; }
+.help h1 span { background: linear-gradient(90deg, #ff8a95, #ffd27a, #8ff0c5, #8fb8ff, #d6a6ff); -webkit-background-clip: text; color: transparent; }
+.help .intro { font-size: 14px; color: #a9a7a0; margin-top: 6px; line-height: 1.6; }
+.group { margin-top: 20px; }
+.group h2 { font-size: 15px; color: #8d8b85; font-weight: 400; letter-spacing: 2px; margin-bottom: 8px; }
+.cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cmd { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.cmd b { display: block; font-size: 17px; color: #f5c060; }
+.cmd span { font-size: 13px; color: #a9a7a0; }
+.rarities { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rar { text-align: center; padding: 10px 0; border-radius: 10px; background: rgba(255, 255, 255, .04); border-top: 3px solid var(--c); }
+.rar b { display: block; font-size: 15px; color: var(--c); }
+.r-UR.rar b { color: #ff7a85; }
+.rar span { font-size: 12px; color: #8d8b85; }
+.grades { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 18px; font-weight: 800; font-family: "Arial Black", "Helvetica Neue", sans-serif; }
+.note { font-size: 12px; color: #6b6f7b; margin-top: 8px; line-height: 1.6; }

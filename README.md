@@ -10,14 +10,14 @@ cd Yunzai
 git clone https://github.com/Tomato-0914/Billion-Plugin.git ./plugins/Billion-Plugin
 ```
 
-重启 Yunzai。无额外依赖。
+重启 Yunzai。无额外依赖，出图用 Yunzai 自带的 puppeteer；渲染失败时自动改发文字。
 
 ## 指令
 
 | 指令 | 说明 |
 | --- | --- |
 | `#开包` | 开一包（默认每人每天 3 包） |
-| `#卡册` | 看收集情况 |
+| `#卡册` | 看收集情况，`#卡册2` 翻页 |
 | `#卡片 编号` | 查看自己的某张卡 |
 | `#开包帮助` | 帮助 |
 | `#开包更新` | 主人：拉取更新，PM2 运行时自动重启 |

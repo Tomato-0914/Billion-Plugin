@@ -24,10 +24,12 @@ export async function addCard (uid, id, rarity) {
   await redis.hSet(`${PREFIX}:cards:${uid}`, String(id), `${rarity}|${Date.now()}`)
 }
 
-// 返回稀有度，没有这张卡时返回 null
+// 返回 { rarity, time }，没有这张卡时返回 null
 export async function getCard (uid, id) {
   const v = await redis.hGet(`${PREFIX}:cards:${uid}`, String(id))
-  return v ? Number(v.split('|')[0]) : null
+  if (!v) return null
+  const [rarity, time] = v.split('|').map(Number)
+  return { rarity, time }
 }
 
 // [{ id, rarity, time }]

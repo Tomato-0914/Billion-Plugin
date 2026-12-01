@@ -1,0 +1,32 @@
+.album { border-radius: 18px; padding: 22px; background: linear-gradient(160deg, #1d2029, #171920); border: 1px solid #2c303b; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; }
+.top h1 { font-size: 28px; font-weight: 800; }
+.top .sub { font-size: 14px; color: #8d8b85; margin-top: 4px; }
+.top .total { font-size: 44px; font-weight: 800; line-height: 1; color: #f5a524; }
+.top .total small { font-size: 14px; color: #8d8b85; margin-left: 4px; font-weight: 400; }
+
+.counts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 18px; }
+.count { text-align: center; padding: 10px 0 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); border-top: 3px solid var(--c); }
+.count b { display: block; font-size: 24px; font-weight: 800; color: var(--c); }
+.r-UR.count b { color: #ff7a85; }
+.count span { font-size: 12px; color: #8d8b85; }
+
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.fact { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.fact small { display: block; font-size: 12px; color: #8d8b85; }
+.fact strong { display: block; font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact em { font-style: normal; font-size: 12px; color: #a9a7a0; }
+
+.list { margin-top: 18px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border-left: 3px solid var(--c); background: rgba(255, 255, 255, .03); }
+.row + .row { margin-top: 6px; }
+.row .chip { flex: none; width: 46px; text-align: center; padding: 2px 0; }
+.row .main { flex: 1; min-width: 0; }
+.row .nm { font-size: 17px; font-weight: 700; }
+.row .mt { font-size: 12px; color: #8d8b85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .side { flex: none; text-align: right; }
+.row .bt { font-size: 14px; font-weight: 700; color: var(--c); }
+.r-UR.row .bt { color: #ff7a85; }
+.row .id { font-size: 11px; color: #6b6f7b; }
+.pager { margin-top: 14px; text-align: center; font-size: 13px; color: #8d8b85; }
+.pager b { color: #e8e6e1; }

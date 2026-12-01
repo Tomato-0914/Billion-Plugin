@@ -1,0 +1,32 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Zen Hei", sans-serif;
+  background: #12141a;
+  color: #e8e6e1;
+  width: 600px;
+}
+#container { padding: 20px; background: radial-gradient(120% 80% at 50% 0%, #232634 0%, #12141a 70%); }
+
+/* 稀有度颜色 */
+.r-N { --c: #9aa3ad; --c2: #6b7480; --glow: rgba(154, 163, 173, .18); }
+.r-R { --c: #4f8ff7; --c2: #2b5fc7; --glow: rgba(79, 143, 247, .28); }
+.r-SR { --c: #b06cf5; --c2: #7b3fd0; --glow: rgba(176, 108, 245, .32); }
+.r-SSR { --c: #f5a524; --c2: #d0731a; --glow: rgba(245, 165, 36, .36); }
+.r-UR { --c: #ff5d6c; --c2: #f5a524; --glow: rgba(255, 93, 108, .4); }
+
+.chip {
+  display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 700;
+  color: #fff; background: linear-gradient(135deg, var(--c), var(--c2));
+}
+.r-UR .chip, .chip.r-UR { background: linear-gradient(120deg, #ff5d6c, #f5a524, #3ddc97, #4f8ff7, #b06cf5); }
+
+/* 能力评级颜色 */
+.g-EX { color: #ff7a85; text-shadow: 0 0 8px rgba(255, 93, 108, .6); }
+.g-SSS { color: #f5b544; }
+.g-SS { color: #c48af8; }
+.g-S { color: #6fa6ff; }
+.g-A { color: #e8e6e1; }
+.g-B, .g-C { color: #b9b6ae; }
+.g-D, .g-E { color: #7c7a74; }
+
+.brand { text-align: center; font-size: 12px; color: #5d6270; margin-top: 14px; letter-spacing: 2px; }
