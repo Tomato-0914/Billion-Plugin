@@ -2,6 +2,7 @@ import { yearText, ageText, rankText } from './person.js'
 import { RARITIES } from './data.js'
 import { talentsOf } from './talents.js'
 import { portraitSvg, sceneSvg } from './portrait.js'
+import { wishOf } from './wishes.js'
 import { MAX_LEVEL, levelWeights, weightRates } from './level.js'
 
 const dateText = time => {
@@ -59,6 +60,7 @@ export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4,
     lived: livedText(p),
     ageNow: ageText(p.age),
     left: p.left ? ageText(p.left).replace('岁', '年') : '最后时刻',
+    wish: wishOf(p),
     agePos: (p.age / Math.max(1, p.life) * 100).toFixed(1),
     radar: radarView(p.attrs, p.rarity > 0 ? p.best : -1),
     talents: talents.slice(0, talentLimit).map(t => ({ name: t.name, key: RARITIES[t.rank].key })),

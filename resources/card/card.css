@@ -90,3 +90,5 @@
   color: #ffe3a3; background: rgba(245, 165, 36, .16); border: 1px solid rgba(245, 165, 36, .55);
 }
 .name .star { margin-left: 8px; font-size: 24px; color: #f5c060; -webkit-text-fill-color: #f5c060; vertical-align: 4px; }
+.wish { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .1); font-size: 15px; color: #d8d5cd; }
+.wish small { display: block; font-size: 12px; color: #8d8b85; margin-bottom: 2px; letter-spacing: 1px; }

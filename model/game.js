@@ -3,7 +3,7 @@ import { generatePerson, rollRarity } from './person.js'
 import { RARITIES } from './data.js'
 import { newId } from './rng.js'
 import { PACKS, levelRewards, rollSignPacks, packListText } from './packs.js'
-import { CARD_EXP, tuning, levelOf, levelWeights } from './level.js'
+import { CARD_EXP, tuning, levelOf, levelWeights, oddsChange } from './level.js'
 import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
@@ -87,12 +87,13 @@ export async function openPack (uid, kind) {
 
   // 升级奖励
   const { lv } = levelOf(user.exp)
+  const levelFrom = user.lv
   const levelPacks = []
   while (user.lv < lv) {
     user.lv++
     levelPacks.push(...levelRewards(user.lv))
   }
-  if (levelPacks.length) notes.push(`升到 Lv${lv}！获得 ${packListText(levelPacks)}`)
+  if (levelPacks.length) notes.push(`升到 Lv${lv}！获得 ${packListText(levelPacks)}`, oddsChange(levelFrom, lv))
   await saveUser(uid, user)
 
   const done = await checkAchievements(uid, user)
@@ -111,6 +112,7 @@ export async function openPack (uid, kind) {
     famous: famous?.name || '',
     pity: pityHit ? RARITIES[pity].name : '',
     level: levelPacks.length ? lv : 0,
+    levelFrom,
     levelPacks,
     achieved: done.map(a => ({ name: a.name, reward: a.reward }))
   }

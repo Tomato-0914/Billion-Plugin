@@ -10,6 +10,23 @@ const { tuning, CARD_EXP, levelOf, MAX_LEVEL } = await import('../model/level.js
 const PITY = tuning().pity
 const { generatePerson } = await import('../model/person.js')
 
+// 三连包、升级几率变化
+const { levelRewards } = await import('../model/packs.js')
+const { oddsChange } = await import('../model/level.js')
+assert.ok(levelRewards(3).includes('triple') && !levelRewards(4).includes('triple'))
+assert.equal(findPack('三连包'), 'triple')
+assert.match(oddsChange(1, 2), /^史诗 0\.79\d*%→0\.94\d*% · 传说 .+ · 神话 .+$/)
+
+// 愿望：同一张卡永远一样；名人有专属愿望；婴儿有婴儿的愿望
+const { wishOf } = await import('../model/wishes.js')
+const { famousPerson: fp } = await import('../model/famous.js')
+assert.equal(wishOf(fp('杜甫', 1)), '安得广厦千万间，大庇天下寒士俱欢颜')
+for (let i = 0; i < 300; i++) {
+  const p = generatePerson(Math.floor(Math.random() * 2 ** 48), 0)
+  assert.equal(wishOf(p), wishOf({ ...p }))
+  assert.ok(wishOf(p).length > 2)
+}
+
 // 包名解析
 assert.equal(findPack('稀有包'), 'rare')
 assert.equal(findPack('欧洲'), 'europe')

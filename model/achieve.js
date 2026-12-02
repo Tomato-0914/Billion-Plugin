@@ -33,7 +33,7 @@ export const ACHIEVEMENTS = [
   A('名人', 'royal5', '帝王将相', '拥有 5 位不同的帝王', 5, s => s.royals, ['famous']),
   A('名人', 'thinker5', '百家争鸣', '拥有 5 位不同的思想家、哲学家', 5, s => s.thinkers, ['famous']),
 
-  A('坚持', 'streak3', '三天打鱼', '连续 3 天开包', 3, s => s.best, ['rare']),
+  A('坚持', 'streak3', '三天打鱼', '连续 3 天开包', 3, s => s.best, ['triple']),
   A('坚持', 'streak7', '一周不落', '连续 7 天开包', 7, s => s.best, ['epic']),
   A('坚持', 'streak30', '月度常客', '连续 30 天开包', 30, s => s.best, ['famous']),
   A('坚持', 'streak100', '百日筑基', '连续 100 天开包', 100, s => s.best, ['famous', 'famous']),
@@ -42,9 +42,9 @@ export const ACHIEVEMENTS = [
   A('坚持', 'night', '夜猫子', '凌晨 0~5 点开过包', 1, has(s => s.night > 0), ['rare']),
   A('坚持', 'early', '早起的鸟儿', '早上 5~7 点开过包', 1, has(s => s.early > 0), ['rare']),
 
-  A('收藏', 'kinds5', '尝鲜', '开过 5 种卡包', 5, s => s.packKinds, ['rare']),
+  A('收藏', 'kinds5', '尝鲜', '开过 5 种卡包', 5, s => s.packKinds, ['triple']),
   A('收藏', 'kinds12', '卡包收藏家', '开过 12 种卡包', 12, s => s.packKinds, ['epic']),
-  A('收藏', 'fav5', '心头好', '收藏 5 张卡', 5, s => s.favs, ['rare']),
+  A('收藏', 'fav5', '心头好', '收藏 5 张卡', 5, s => s.favs, ['triple']),
   A('收藏', 'fav20', '珍藏', '收藏 20 张卡', 20, s => s.favs, ['epic']),
   A('收藏', 'talent6', '天赋异禀', '拥有一张有 6 个天赋的卡', 1, has(s => s.maxTalents >= 6), ['rare']),
   A('收藏', 'hexagon', '六边形战士', '拥有一张六项能力都在 C 以上的卡', 1, has(s => s.hexagon > 0), ['epic']),

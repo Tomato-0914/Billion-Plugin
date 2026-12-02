@@ -1,6 +1,7 @@
 import { yearText, ageText } from './person.js'
 import { RARITIES } from './data.js'
 import { talentsOf } from './talents.js'
+import { wishOf } from './wishes.js'
 
 // 卡片的纯文字版（P0 用，之后换成图片）
 export function cardText (p) {
@@ -15,6 +16,7 @@ export function cardText (p) {
       : `${yearText(p.year)}生，享年${lived}`,
     `抽到时 ${ageText(p.age)}，${p.left ? '还能活 ' + ageText(p.left).replace('岁', '年') : '生命的最后时刻'}`
   ]
+  lines.push(`此时的愿望：「${wishOf(p)}」`)
   const attrs = p.attrs.map(a => `${a.name} ${a.grade}`)
   lines.push(attrs.slice(0, 3).join('　'), attrs.slice(3).join('　'))
   lines.push(`天赋：${talentsOf(p).map(t => `${t.name}(${RARITIES[t.rank].key})`).join('、')}`)

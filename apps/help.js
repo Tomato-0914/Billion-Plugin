@@ -23,7 +23,7 @@ export class BillionHelp extends plugin {
       title: '开包与收藏',
       list: [
         { cmd: '#开包', desc: `每日包，每天 ${limit} 包，有几率变成特殊包` },
-        { cmd: '#开稀有包', desc: '开卡包里的包，#开稀有包x5 连开 5 个' },
+        { cmd: '#开稀有包', desc: '开卡包里的包，#开三连包x2 连开多个' },
         { cmd: '#全部开包', desc: '每日包和卡包一口气开完，每次最多 10 包' },
         { cmd: '#卡册', desc: '#卡册2 翻页，#卡册 传说 / 名人 / 唐 筛选' },
         { cmd: '#卡片 编号', desc: '查看自己的某张卡' },

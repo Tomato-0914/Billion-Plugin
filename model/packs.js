@@ -13,7 +13,9 @@ export const PACKS = {
   rare: { name: '稀有包', floor: 1 },
   epic: { name: '史诗包', floor: 2 },
   // 必出名人（传说或神话）
-  famous: { name: '名人包', floor: 3, famous: true }
+  famous: { name: '名人包', floor: 3, famous: true },
+  // 一包 3 张
+  triple: { name: '三连包', cards: 3 }
 }
 
 // 主题包：每天轮换一个。regions 决定生成范围，filter 决定收不收（不符合就换下一个编号再生成），至少稀有
@@ -70,14 +72,15 @@ export function rollSignPacks (r = Math.random, extraRate = 0.3) {
   const list = [themeOfDay()]
   if (r() < extraRate) {
     const x = r()
-    list.push(x < 0.07 ? 'famous' : x < 0.25 ? 'epic' : x < 0.6 ? 'rare' : regionPack(r))
+    list.push(x < 0.07 ? 'famous' : x < 0.25 ? 'epic' : x < 0.45 ? 'triple' : x < 0.7 ? 'rare' : regionPack(r))
   }
   return list
 }
 
-// 升到 lv 级送的包：每级一个大洲包，逢 5 级加稀有包，逢 10 级加史诗包和名人包
+// 升到 lv 级送的包：每级一个大洲包，逢 3 级加三连包，逢 5 级加稀有包，逢 10 级加史诗包和名人包
 export function levelRewards (lv, r = Math.random) {
   const list = [regionPack(r)]
+  if (lv % 3 === 0) list.push('triple')
   if (lv % 5 === 0) list.push('rare')
   if (lv % 10 === 0) list.push('epic', 'famous')
   return list

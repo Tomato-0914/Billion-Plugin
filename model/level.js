@@ -58,3 +58,12 @@ export const weightRates = w => {
   const total = w.reduce((a, b) => a + b, 0)
   return w.map(x => x / total * 100)
 }
+
+const pctText = x => x >= 1 ? x.toFixed(2) : x >= 0.1 ? x.toFixed(3) : x.toFixed(4)
+
+// 升级前后史诗、传说、神话的几率：史诗 0.94%→1.10% · …
+export function oddsChange (from, to) {
+  const a = weightRates(levelWeights(from))
+  const b = weightRates(levelWeights(to))
+  return [2, 3, 4].map(i => `${RARITIES[i].name} ${pctText(a[i])}%→${pctText(b[i])}%`).join(' · ')
+}

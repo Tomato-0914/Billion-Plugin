@@ -8,7 +8,7 @@ import { cardView, rowView, miniView, livedText } from '../model/view.js'
 import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText } from '../model/packs.js'
 import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
-import { tuning } from '../model/level.js'
+import { tuning, oddsChange } from '../model/level.js'
 import { withButtons, afterOpenButtons, button, imageWithText } from '../model/buttons.js'
 
 const PAGE_SIZE = 15
@@ -62,7 +62,10 @@ function batchNotes (results) {
   const pity = results.filter(r => r.pity).map(r => r.pity)
   if (pity.length) lines.push(`触发保底：${pity.join('、')}`)
   const level = Math.max(0, ...results.map(r => r.level))
-  if (level) lines.push(`升到 Lv${level}！获得 ${packListText(results.flatMap(r => r.levelPacks))}`)
+  if (level) {
+    const from = Math.min(...results.filter(r => r.level).map(r => r.levelFrom))
+    lines.push(`升到 Lv${level}！获得 ${packListText(results.flatMap(r => r.levelPacks))}`, oddsChange(from, level))
+  }
   const achieved = results.flatMap(r => r.achieved)
   if (achieved.length) {
     lines.push(`达成成就：${achieved.map(a => a.name).join('、')}，获得 ${packListText(achieved.flatMap(a => a.reward))}`)
@@ -124,8 +127,15 @@ export class BillionOpen extends plugin {
       }
     }
     if (all || kind !== 'base') {
+      // 三连包一包 3 张：按包数计，但总张数不超过上限
+      const max = tuning().maxBatch
+      let taken = 0
       for (const k of all ? PACK_KEYS.filter(x => x !== 'base') : [kind]) {
-        while (plan.length < want && await takePack(uid, k)) plan.push({ kind: k, tip: '' })
+        const size = PACKS[k].cards || 1
+        while ((all || taken < count) && plan.length + size <= max && await takePack(uid, k)) {
+          for (let i = 0; i < size; i++) plan.push({ kind: k, tip: '' })
+          taken++
+        }
       }
     }
 
@@ -141,7 +151,7 @@ export class BillionOpen extends plugin {
     const single = plan.length === 1
     await this.reply(single
       ? `${plan[0].kind === 'base' ? '' : PACKS[plan[0].kind].name}开包中…`
-      : `一口气开 ${plan.length} 包中…`)
+      : kind && PACKS[kind]?.cards ? `${PACKS[kind].name}开包中…` : `一口气开出 ${plan.length} 张卡…`)
 
     const results = []
     for (const p of plan) results.push({ ...await openPack(uid, p.kind), tip: p.tip })
