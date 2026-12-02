@@ -18,6 +18,6 @@ export function cardText (p) {
   const attrs = p.attrs.map(a => `${a.name} ${a.grade}`)
   lines.push(attrs.slice(0, 3).join('　'), attrs.slice(3).join('　'))
   lines.push(`天赋：${talentsOf(p).map(t => `${t.name}(${RARITIES[t.rank].key})`).join('、')}`)
-  lines.push(`✦ ${p.line}`, `编号 ${p.id}`)
+  lines.push(`✦ ${p.line}`, `编号 ${p.no ?? p.id}`)
   return lines.join('\n')
 }

@@ -12,8 +12,11 @@ import {
 } from './store.js'
 
 // 卡片记录 -> 人
-export const personOf = c => (c.famous && famousPerson(c.famous, c.id)) ||
-  generatePerson(c.id, c.rarity, { regions: PACKS[c.pack]?.regions })
+// no 是玩家看到的卡片序号
+export const personOf = c => ({
+  ...((c.famous && famousPerson(c.famous, c.id)) || generatePerson(c.id, c.rarity, { regions: PACKS[c.pack]?.regions })),
+  no: c.seq || c.id
+})
 
 export async function loadUser (uid) {
   let user = await getUser(uid)
@@ -48,7 +51,7 @@ export async function openPack (uid, kind) {
   const share = pack.famous ? 1 : FAMOUS_SHARE[rarity] || 0
   const famous = share && Math.random() < share ? pickFamous(Math.random, famousPool(rarity, pack.regions)) : null
   const id = newId()
-  await addCard(uid, id, rarity, kind, famous?.key)
+  const seq = await addCard(uid, id, rarity, kind, famous?.key)
 
   for (const t of [2, 3, 4]) user[`p${t}`] = rarity >= t ? 0 : counts[t]
   user.exp += CARD_EXP[rarity]
@@ -73,11 +76,12 @@ export async function openPack (uid, kind) {
   for (const a of done) notes.push(`达成成就【${a.name}】，获得 ${packListText(a.reward)}`)
   await addPacks(uid, [...levelPacks, ...done.flatMap(a => a.reward)])
 
-  const person = famous ? famousPerson(famous.key, id) : generatePerson(id, rarity, { regions: pack.regions })
+  const person = { ...(famous ? famousPerson(famous.key, id) : generatePerson(id, rarity, { regions: pack.regions })), no: seq }
   // notes 给单开用；下面几项给多包汇总用
   return {
     person,
     id,
+    seq,
     rarity,
     kind,
     notes,

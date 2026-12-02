@@ -34,7 +34,7 @@
           <div class="mt">{{c.meta}}</div>
         </div>
         <div class="side">
-          {{if c.best}}<div class="bt">{{c.best}} · {{c.rank}}</div>{{/if}}
+          {{if c.best}}<div class="bt">{{c.best}}{{if c.rank}} · {{c.rank}}{{/if}}</div>{{/if}}
           <div class="id">编号 {{c.id}}</div>
         </div>
       </div>

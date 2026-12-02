@@ -1,5 +1,6 @@
 // Redis 存储
-// Yz:billion:cards:{用户}         hash  编号 -> 稀有度|获得时间|卡包|名人（普通人为空）
+// Yz:billion:cards:{用户}         hash  种子 -> 稀有度|获得时间|卡包|名人（普通人为空）|序号
+// Yz:billion:seq:{用户}           该用户已用到的卡片序号（玩家看到、输入的是序号，种子只在内部生成人物用）
 // Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期
 // Yz:billion:bag:{用户}           hash  卡包 -> 数量
 // Yz:billion:ach:{用户}           set   已达成的成就
@@ -33,25 +34,60 @@ export async function dailyUsed (uid) {
 }
 
 // ---- 卡片 ----
-export async function addCard (uid, id, rarity, pack = 'base', famous = '') {
-  await redis.hSet(`${PREFIX}:cards:${uid}`, String(id), `${rarity}|${Date.now()}|${pack}${famous ? '|' + famous : ''}`)
-}
+const cardsKey = uid => `${PREFIX}:cards:${uid}`
+const seqKey = uid => `${PREFIX}:seq:${uid}`
+
+const formatCard = c => [c.rarity, c.time, c.pack || 'base', c.famous || '', c.seq || ''].join('|')
 
 const parseCard = v => {
-  const [rarity, time, pack, famous] = v.split('|')
-  return { rarity: Number(rarity), time: Number(time), pack: pack || 'base', famous: famous || '' }
+  const [rarity, time, pack, famous, seq] = v.split('|')
+  return { rarity: Number(rarity), time: Number(time), pack: pack || 'base', famous: famous || '', seq: Number(seq) || 0 }
 }
 
-// 返回 { rarity, time, pack, famous }，没有这张卡时返回 null
+// 序号上线前的卡按获得时间补上序号（每人只做一次）
+async function ensureSeq (uid) {
+  if (await redis.get(seqKey(uid)) !== null) return
+  const all = await redis.hGetAll(cardsKey(uid))
+  const cards = Object.entries(all || {}).map(([id, v]) => ({ id, ...parseCard(v) }))
+  if (!await redis.set(`${PREFIX}:seqinit:${uid}`, '1', { NX: true, EX: 60 })) return
+  cards.sort((a, b) => a.time - b.time || a.id.localeCompare(b.id))
+  let n = 0
+  const data = {}
+  for (const c of cards) data[c.id] = formatCard({ ...c, seq: ++n })
+  if (n) await redis.hSet(cardsKey(uid), data)
+  await redis.set(seqKey(uid), String(n))
+}
+
+// 返回新卡的序号
+export async function addCard (uid, id, rarity, pack = 'base', famous = '') {
+  await ensureSeq(uid)
+  const seq = await redis.incr(seqKey(uid))
+  await redis.hSet(cardsKey(uid), String(id), formatCard({ rarity, time: Date.now(), pack, famous, seq }))
+  return seq
+}
+
+// 按种子取，返回 { rarity, time, pack, famous, seq }，没有时返回 null
 export async function getCard (uid, id) {
-  const v = await redis.hGet(`${PREFIX}:cards:${uid}`, String(id))
+  await ensureSeq(uid)
+  const v = await redis.hGet(cardsKey(uid), String(id))
   return v ? parseCard(v) : null
 }
 
-// [{ id, rarity, time, pack, famous }]
+// [{ id, rarity, time, pack, famous, seq }]
 export async function listCards (uid) {
-  const all = await redis.hGetAll(`${PREFIX}:cards:${uid}`)
+  await ensureSeq(uid)
+  const all = await redis.hGetAll(cardsKey(uid))
   return Object.entries(all || {}).map(([id, v]) => ({ id: Number(id), ...parseCard(v) }))
+}
+
+// 玩家输入的编号：短的是序号，长的是旧版的种子编号（兼容以前记下的编号）
+export async function findCard (uid, no) {
+  const n = Number(no)
+  if (String(no).length >= 7) {
+    const c = await getCard(uid, n)
+    return c && { id: n, ...c }
+  }
+  return (await listCards(uid)).find(c => c.seq === n) || null
 }
 
 // ---- 用户 ----
@@ -142,10 +178,15 @@ export async function isMerged (uid) {
   return !!await redis.get(`${PREFIX}:merged:${uid}`)
 }
 
+// 并过来的卡接着对方的序号往后编
 export async function copyCards (from, to) {
-  const all = await redis.hGetAll(`${PREFIX}:cards:${from}`)
-  if (all && Object.keys(all).length) await redis.hSet(`${PREFIX}:cards:${to}`, all)
-  return Object.keys(all || {}).length
+  const cards = (await listCards(from)).sort((a, b) => a.time - b.time)
+  await ensureSeq(to)
+  for (const c of cards) {
+    const seq = await redis.incr(seqKey(to))
+    await redis.hSet(cardsKey(to), String(c.id), formatCard({ ...c, seq }))
+  }
+  return cards.length
 }
 
 export async function addFavFrom (from, to) {

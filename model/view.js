@@ -67,7 +67,7 @@ export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4,
       best: p.rarity > 0 && i === p.best
     })),
     line: p.line,
-    id: showId ? p.id : '',
+    id: showId ? (p.no ?? p.id) : '',
     famous: !!p.famous,
     fav,
     banner,
@@ -87,8 +87,9 @@ export function rowView (p) {
     meta: `${p.era} · ${p.place} · ${p.job}`,
     best: p.rarity > 0 ? `${best.name} ${best.grade}` : '',
     famous: !!p.famous,
-    rank: p.rarity > 0 ? `第 ${rankText(best.p)} 名` : '',
-    id: p.id
+    // 名人的能力是按评级写的，没有具体排名
+    rank: p.rarity > 0 && !p.famous ? `第 ${rankText(best.p)} 名` : '',
+    id: p.no ?? p.id
   }
 }
 

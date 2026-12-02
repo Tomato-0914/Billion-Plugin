@@ -53,6 +53,8 @@ assert.equal(user.exp, cards.reduce((s, c) => s + CARD_EXP[c.rarity], 0))
 assert.equal(user.lv, levelOf(user.exp).lv)
 const tiers = [0, 0, 0, 0, 0]
 for (const c of cards) tiers[c.rarity]++
+// 序号：1..3000 连续不重复
+assert.deepEqual(cards.map(c => c.seq).sort((a, b) => a - b), Array.from({ length: 3000 }, (_, i) => i + 1))
 // 卡片能按卡包还原
 for (const c of cards.slice(0, 50)) assert.ok(personOf(c).name)
 const bag = await getBag(uid)
@@ -105,6 +107,18 @@ assert.equal(old.draws, 2)
 assert.equal(old.lv, levelOf(old.exp).lv)
 assert.deepEqual(await getBag('old'), {})
 
+// 序号上线前的老数据：按获得时间补序号；长编号、短序号都能找到卡
+const { findCard } = await import('../model/store.js')
+await redis.hSet('Yz:billion:cards:legacy', { 111111111111: '0|3000|base', 222222222222: '1|1000|rare', 333333333333: '4|2000|famous|孔子' })
+const legacy = await listCards('legacy')
+assert.deepEqual(Object.fromEntries(legacy.map(c => [c.id, c.seq])), { 111111111111: 3, 222222222222: 1, 333333333333: 2 })
+assert.equal((await findCard('legacy', '2')).famous, '孔子')
+assert.equal((await findCard('legacy', '111111111111')).seq, 3)
+assert.equal(await findCard('legacy', '9'), null)
+const r4 = await openPack('legacy', 'base')
+assert.equal(r4.seq, 4)
+assert.equal(r4.person.no, 4)
+
 // QQBot 绑定 QQ 后合并 openid 下的数据
 globalThis.logger = { mark () {}, error: console.error }
 const { prepare } = await import('../model/game.js')
@@ -120,7 +134,10 @@ assert.equal(await prepare({ user_id: 'OPENID_A', _raw_user_id: 'OPENID_A' }), 0
 // 绑定后
 assert.equal(await prepare({ user_id: '123456789', _raw_user_id: 'OPENID_A' }), 5)
 const merged = await loadUser('123456789')
-assert.equal((await listCards('123456789')).length, 6)
+const mergedCards = await listCards('123456789')
+assert.equal(mergedCards.length, 6)
+// 并过来的卡接着往后编号
+assert.deepEqual(mergedCards.map(c => c.seq).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6])
 assert.equal(merged.exp, before.a.exp + before.q.exp)
 assert.equal(merged.draws, 6)
 const bagQ = await getBag('123456789')
