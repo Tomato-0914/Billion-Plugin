@@ -43,3 +43,7 @@ h2 { font-size: 15px; color: #8d8b85; font-weight: 400; letter-spacing: 2px; mar
 .pack b em { font-style: normal; font-size: 13px; color: #f5c060; margin-left: 4px; }
 .pack span { display: block; font-size: 12px; color: #8d8b85; margin-top: 2px; }
 .empty { padding: 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 14px; color: #8d8b85; }
+.pack.used { opacity: .4; }
+.pack.gold { border-color: #f5a524; }
+.pack.myth { border-color: #ff5d6c; }
+.pack.famous { border-color: #f5c060; }

@@ -13,6 +13,10 @@ export const PACKS = {
   oceania: { name: '大洋洲包', regions: ['oc'] },
   rare: { name: '稀有包', floor: 1 },
   epic: { name: '史诗包', floor: 2 },
+  // 每周免费一个，必出传说以上
+  gold: { name: '黄金包', floor: 3 },
+  // 每月免费一个，必出神话
+  myth: { name: '神话包', floor: 4 },
   // 必出名人（传说或神话）
   famous: { name: '名人包', floor: 3, famous: true },
   // 一包 3 张
@@ -49,6 +53,19 @@ export function themeOfDay (offset = 0) {
   return THEME_KEYS[((day % THEME_KEYS.length) + THEME_KEYS.length) % THEME_KEYS.length]
 }
 export const REGION_PACKS = ['cn', 'asia', 'europe', 'africa', 'americas', 'oceania']
+
+// 每期免费的包：基础包每天、大洲包每个每天、黄金包每周、神话包每月（数量见 config.yaml 的 allowance）
+export function allowances () {
+  const a = getConfig().allowance || {}
+  const n = (v, d) => Math.max(0, Math.round(Number(v ?? d)) || 0)
+  return [
+    { kind: 'base', per: 'day', n: n(a.base, 10) },
+    ...REGION_PACKS.map(kind => ({ kind, per: 'day', n: n(a.region, 1) })),
+    { kind: 'gold', per: 'week', n: n(a.gold, 1) },
+    { kind: 'myth', per: 'month', n: n(a.myth, 1) }
+  ].filter(x => x.n > 0)
+}
+export const PERIOD_NAME = { day: '今日', week: '本周', month: '本月' }
 
 // 一包几张：基础包、稀有包、史诗包、名人包 1 张；三连包 3 张；大洲包、主题包按配置（默认 3 张、5 张）
 export function cardsOf (kind) {

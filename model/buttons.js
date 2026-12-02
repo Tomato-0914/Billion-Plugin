@@ -15,7 +15,7 @@ export function withButtons (e, msg, ...rows) {
   return [...list, segment.button(...rows)]
 }
 
-// 开包后的按钮：今天还有每日包就“再开一包”，否则开卡包里的包或签到
+// 开包后的按钮：还有基础包就“再开一包”，否则开别的包或签到
 // bagNames：卡包里还有的包名，如 ['稀有包', '欧洲包']
 // favId：单开时给这张卡一个“收藏”按钮
 export function afterOpenButtons ({ dailyLeft, bagNames = [], signed, favId = null }) {

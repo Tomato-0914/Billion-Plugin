@@ -119,6 +119,27 @@ assert.equal(await signIn('s'), null)
 assert.equal((await loadUser('s')).sign, today())
 assert.equal((await loadUser('s')).signs, 1)
 
+// 免费额度：基础包每天 10 个，用完开卡包里存的；黄金包必出传说以上，神话包必出神话
+const { takeAny, packsLeft } = await import('../model/game.js')
+const { allowances } = await import('../model/packs.js')
+assert.deepEqual(allowances().map(a => `${a.kind}:${a.per}:${a.n}`), ['base:day:10', 'cn:day:1', 'asia:day:1', 'europe:day:1', 'africa:day:1', 'americas:day:1', 'oceania:day:1', 'gold:week:1', 'myth:month:1'])
+let got = 0
+while (await takeAny('quota', 'base')) got++
+assert.equal(got, 10)
+assert.equal((await packsLeft('quota')).base.free, 0)
+await redis.hIncrBy('Yz:billion:bag:quota', 'europe', 2)
+assert.equal((await packsLeft('quota')).europe.total, 3)
+assert.equal(await takeAny('quota', 'europe'), 'free')
+assert.equal(await takeAny('quota', 'europe'), 'bag')
+assert.equal(await takeAny('quota', 'europe'), 'bag')
+assert.equal(await takeAny('quota', 'europe'), null)
+assert.equal(await takeAny('quota', 'gold'), 'free')
+assert.equal(await takeAny('quota', 'gold'), null)
+for (let i = 0; i < 50; i++) {
+  assert.ok((await openPack('goldmyth', 'gold')).rarity >= 3, '黄金包出了传说以下')
+  assert.equal((await openPack('goldmyth', 'myth')).rarity, 4, '神话包没出神话')
+}
+
 // 一包几张
 const { cardsOf } = await import('../model/packs.js')
 assert.equal(cardsOf('base'), 1)
@@ -185,11 +206,11 @@ assert.equal(r4.person.no, 4)
 // QQBot 绑定 QQ 后合并 openid 下的数据
 globalThis.logger = { mark () {}, error: console.error }
 const { prepare } = await import('../model/game.js')
-const { useDaily, dailyUsed, isMerged } = await import('../model/store.js')
+const { useQuota, quotaUsed, isMerged } = await import('../model/store.js')
 for (let i = 0; i < 5; i++) await openPack('OPENID_A', 'base')
 await signIn('OPENID_A')
-await useDaily('OPENID_A', 3)
-await useDaily('OPENID_A', 3)
+await useQuota('OPENID_A', 'base', 'day', 10)
+await useQuota('OPENID_A', 'base', 'day', 10)
 await openPack('123456789', 'rare')
 const before = { a: await loadUser('OPENID_A'), q: await loadUser('123456789'), bag: await getBag('OPENID_A') }
 // 未绑定：user_id 就是 openid，不合并
@@ -205,7 +226,7 @@ assert.equal(merged.exp, before.a.exp + before.q.exp)
 assert.equal(merged.draws, 6)
 const bagQ = await getBag('123456789')
 for (const [k, n] of Object.entries(before.bag)) assert.ok(bagQ[k] >= n, '卡包没并过来')
-assert.equal(await dailyUsed('123456789'), 2)
+assert.equal(await quotaUsed('123456789', 'base', 'day'), 2)
 assert.ok(await isMerged('OPENID_A'))
 // 只合并一次，旧数据保留
 assert.equal(await prepare({ user_id: '123456789', _raw_user_id: 'OPENID_A' }), 0)

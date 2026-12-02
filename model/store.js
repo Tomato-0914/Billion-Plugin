@@ -6,7 +6,7 @@
 // Yz:billion:bag:{用户}           hash  卡包 -> 数量
 // Yz:billion:ach:{用户}           set   已达成的成就
 // Yz:billion:fav:{用户}           set   收藏的卡片编号
-// Yz:billion:daily:{用户}:{日期}   今日已开包数
+// Yz:billion:quota:{用户}:{卡包}:{周期}  免费额度已用数量（日、周、月）
 // Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
 // Yz:billion:names               hash  用户 -> 最近一次的昵称
 // Yz:billion:reveal:{用户}        一包多张时还没看完的卡（JSON，6 小时过期）
@@ -19,21 +19,43 @@ export const today = (offset = 0) => {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
 }
 
-// ---- 每日次数 ----
-// 占用一次今日次数，超出时退回并返回 false
-export async function useDaily (uid, limit) {
-  const key = `${PREFIX}:daily:${uid}:${today()}`
+// ---- 免费额度：按天、周（周一开始）、月重置 ----
+const pad = n => String(n).padStart(2, '0')
+export function periodKey (per) {
+  const d = new Date()
+  if (per === 'day') return today()
+  if (per === 'month') return `${d.getFullYear()}${pad(d.getMonth() + 1)}`
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
+  return `W${monday.getFullYear()}${pad(monday.getMonth() + 1)}${pad(monday.getDate())}`
+}
+const QUOTA_TTL = { day: 2 * 86400, week: 8 * 86400, month: 32 * 86400 }
+const quotaKey = (uid, kind, per) => `${PREFIX}:quota:${uid}:${kind}:${periodKey(per)}`
+
+export async function quotaUsed (uid, kind, per) {
+  return Number(await redis.get(quotaKey(uid, kind, per))) || 0
+}
+
+// 用掉一个免费额度，超出时退回并返回 false
+export async function useQuota (uid, kind, per, limit) {
+  const key = quotaKey(uid, kind, per)
   const used = await redis.incr(key)
-  if (used === 1) await redis.expire(key, 2 * 24 * 3600)
+  if (used === 1) await redis.expire(key, QUOTA_TTL[per])
   if (used > limit) {
     await redis.decr(key)
     return false
   }
-  return used
+  return true
 }
 
-export async function dailyUsed (uid) {
-  return Number(await redis.get(`${PREFIX}:daily:${uid}:${today()}`)) || 0
+// 合并时已用数量取两边较大的，合并不会多出免费包
+export async function mergeQuota (from, to, list) {
+  for (const { kind, per } of list) {
+    const a = await quotaUsed(from, kind, per)
+    if (a > await quotaUsed(to, kind, per)) {
+      await redis.set(quotaKey(to, kind, per), String(a))
+      await redis.expire(quotaKey(to, kind, per), QUOTA_TTL[per])
+    }
+  }
 }
 
 // ---- 卡片 ----
@@ -202,16 +224,6 @@ export async function addAchievedFrom (from, to) {
   if (ids.length) await redis.sAdd(`${PREFIX}:ach:${to}`, ids)
 }
 
-// 今日已开包数取两边较大的，合并不会多出次数
-export async function mergeDaily (from, to) {
-  const a = await dailyUsed(from)
-  const b = await dailyUsed(to)
-  if (a > b) {
-    const key = `${PREFIX}:daily:${to}:${today()}`
-    await redis.set(key, String(a))
-    await redis.expire(key, 2 * 24 * 3600)
-  }
-}
 
 // ---- 一包多张：逐张查看 ----
 const revealKey = uid => `${PREFIX}:reveal:${uid}`

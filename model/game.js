@@ -2,13 +2,14 @@
 import { generatePerson, rollRarity } from './person.js'
 import { RARITIES } from './data.js'
 import { newId } from './rng.js'
-import { PACKS, levelRewards, rollSignPacks, packListText } from './packs.js'
+import { PACKS, PACK_KEYS, levelRewards, rollSignPacks, packListText, allowances } from './packs.js'
 import { CARD_EXP, tuning, levelOf, levelWeights, oddsChange } from './level.js'
 import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
-  today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved, getBag,
-  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, mergeDaily, listFav
+  today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved,
+  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, mergeQuota, listFav,
+  quotaUsed, useQuota, getBag, takePack
 } from './store.js'
 
 // 主题包：换编号重新生成，直到符合主题（存下来的编号以后还原出的还是这个人）
@@ -180,7 +181,7 @@ export async function mergeOpenid (e) {
   await addPacks(uin, Object.entries(bag).flatMap(([k, c]) => Array(c).fill(k)))
   await addAchievedFrom(openid, uin)
   await addFavFrom(openid, uin)
-  await mergeDaily(openid, uin)
+  await mergeQuota(openid, uin, allowances())
   logger.mark(`[众生图鉴] QQBot 用户 ${openid} 已绑定 ${uin}，合并 ${n} 张卡`)
   return n
 }
@@ -195,4 +196,28 @@ export async function prepare (e) {
   }
   await trackMember(e)
   return merged
+}
+
+// ---- 免费额度 + 卡包 ----
+// 每种包还能开几个：{ kind: { free, bag, total, per } }
+export async function packsLeft (uid) {
+  const bag = await getBag(uid)
+  const out = {}
+  for (const k of PACK_KEYS) out[k] = { free: 0, freeTotal: 0, bag: bag[k] || 0, per: '' }
+  for (const { kind, per, n } of allowances()) {
+    out[kind].free = Math.max(0, n - await quotaUsed(uid, kind, per))
+    out[kind].freeTotal = n
+    out[kind].per = per
+  }
+  for (const k of PACK_KEYS) out[k].total = out[k].free + out[k].bag
+  return out
+}
+
+// 取一个包：先用免费额度，再用卡包；返回 'free' / 'bag' / null。unlimited：主人调试时基础包不限
+export async function takeAny (uid, kind, unlimited = false) {
+  if (unlimited) return 'free'
+  const a = allowances().find(x => x.kind === kind)
+  if (a && await useQuota(uid, kind, a.per, a.n)) return 'free'
+  if (await takePack(uid, kind)) return 'bag'
+  return null
 }

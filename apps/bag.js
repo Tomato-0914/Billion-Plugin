@@ -1,11 +1,11 @@
 import { RARITIES } from '../model/data.js'
 import { getConfig } from '../model/config.js'
-import { getBag, dailyUsed, today } from '../model/store.js'
+import { getBag, today } from '../model/store.js'
 import { render } from '../model/render.js'
-import { PACKS, PACK_KEYS, packListText, themeOfDay } from '../model/packs.js'
+import { PACKS, PACK_KEYS, packListText, themeOfDay, allowances, PERIOD_NAME } from '../model/packs.js'
 import { tuning, MAX_LEVEL, levelOf, levelWeights, weightRates } from '../model/level.js'
 import { ACHIEVEMENTS } from '../model/achieve.js'
-import { loadUser, signIn, achievementState, prepare } from '../model/game.js'
+import { loadUser, signIn, achievementState, prepare, packsLeft } from '../model/game.js'
 import { withLock } from '../model/lock.js'
 import { withButtons, button } from '../model/buttons.js'
 
@@ -38,7 +38,7 @@ export class BillionBag extends plugin {
     const uid = this.e.user_id
     const user = await loadUser(uid)
     const bag = await getBag(uid)
-    const limit = Number(getConfig().dailyLimit) || 3
+    const left = await packsLeft(uid)
     const level = levelOf(user.exp)
     const rates = weightRates(levelWeights(level.lv))
     const data = {
@@ -53,8 +53,9 @@ export class BillionBag extends plugin {
         ? weightRates(levelWeights(level.lv + 1)).slice(2).map((x, i) => `${RARITIES[i + 2].name} ${x.toFixed(i ? 4 : 3)}%`).join(' · ')
         : '',
       draws: user.draws,
-      dailyLeft: Math.max(0, limit - await dailyUsed(uid)),
-      limit,
+      freeLeft: allowances().reduce((sum, a) => sum + left[a.kind].free, 0),
+      // 免费额度：基础包、大洲包每天，黄金包每周，神话包每月
+      free: allowances().map(a => ({ key: a.kind, name: PACKS[a.kind].name, left: left[a.kind].free, n: a.n, per: PERIOD_NAME[a.per] })),
       signed: user.sign === today(),
       rates: RARITIES.map((t, i) => ({ key: t.key, name: t.name, rate: rates[i] >= 1 ? rates[i].toFixed(2) : rates[i] >= 0.1 ? rates[i].toFixed(3) : rates[i].toFixed(4) })),
       pity: [2, 3, 4].map(t => ({
@@ -67,13 +68,13 @@ export class BillionBag extends plugin {
       packs: PACK_KEYS.filter(k => bag[k]).map(k => ({ key: k, name: PACKS[k].name, n: bag[k] })),
       packTotal: Object.values(bag).reduce((a, b) => a + b, 0)
     }
+    // 按钮：能开的包（免费或卡包里有）
     await this.reply('正在打开卡包…')
     const img = await render('profile', data, uid)
-    // 卡包里的包各一个按钮（最多 3 个），再加签到、成就
-    const packButtons = data.packs.slice(0, 3).map(p => button(`开${p.name}`, `#开${p.name}`))
+    const canOpen = PACK_KEYS.filter(k => left[k].total)
     const buttons = [
-      packButtons,
-      [data.packTotal > 1 ? button('全部开完', '#全部开包') : null, data.signed ? null : button('签到领包', '#开包签到'), button('成就', '#开包成就')].filter(Boolean)
+      canOpen.slice(0, 3).map(k => button(`开${PACKS[k].name}`, `#开${PACKS[k].name}`)),
+      [canOpen.length ? button('全部开完', '#全部开包') : null, data.signed ? null : button('签到领包', '#开包签到'), button('成就', '#开包成就')].filter(Boolean)
     ]
     if (img) {
       await this.reply(withButtons(this.e, img, ...buttons))
@@ -81,7 +82,8 @@ export class BillionBag extends plugin {
     }
     await this.reply([
       `【${data.owner}】Lv${data.lv}${data.max ? '（满级）' : `　经验 ${data.cur}/${data.need}`}`,
-      `今日还剩 ${data.dailyLeft} 包　${data.signed ? '今天已签到' : '今天还没签到'}`,
+      `免费额度：${data.free.map(f => `${f.per}${f.name} ${f.left}/${f.n}`).join('、')}`,
+      data.signed ? '今天已签到' : '今天还没签到',
       `保底：${data.pity.map(p => `${p.name} ${p.cur}/${p.goal}`).join('　')}`,
       data.packs.length ? `卡包：${data.packs.map(p => `${p.name}×${p.n}`).join('、')}` : '卡包是空的'
     ].join('\n'))
@@ -111,7 +113,7 @@ export class BillionBag extends plugin {
     const has = (await getBag(this.e.user_id))[themeOfDay()]
     await this.reply(withButtons(this.e, [
       `今日主题包：【${t.name}】${t.desc}，至少稀有`,
-      '每天签到必得一个，每日包也有几率变成它',
+      '每天签到必得一个，基础包也有几率变成它',
       `明天换成：【${next.name}】`
     ].join('\n'), [has ? button(`开${t.name}`, `#开${t.name}`) : button('签到领包', '#开包签到'), button('卡包', '#卡包')]))
     return true

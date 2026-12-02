@@ -2,11 +2,11 @@ import { yearText } from '../model/person.js'
 import { RARITIES, REGIONS } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, dailyUsed, findCard, listCards, getBag, takePack, getUser, today, listFav, addFav, delFav, setReveal, getReveal } from '../model/store.js'
+import { findCard, listCards, getUser, today, listFav, addFav, delFav, setReveal, getReveal } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, miniView, livedText } from '../model/view.js'
 import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText, cardsOf } from '../model/packs.js'
-import { openPack, personOf, prepare } from '../model/game.js'
+import { openPack, personOf, prepare, packsLeft, takeAny } from '../model/game.js'
 import { withLock } from '../model/lock.js'
 import { tuning, oddsChange } from '../model/level.js'
 import { withButtons, afterOpenButtons, button, imageWithText, isQQBot } from '../model/buttons.js'
@@ -31,14 +31,13 @@ const ownerName = e => e.sender?.card || e.sender?.nickname || '旅人'
 
 const spanText = years => years >= 10000 ? `${+(years / 10000).toFixed(1)} 万年` : `${years} 年`
 
-// 卡包里有什么、怎么开
-export const bagHint = bag => {
-  const kinds = Object.keys(bag)
-  if (!kinds.length) return ''
-  const list = kinds.flatMap(k => Array(bag[k]).fill(k))
-  return `卡包里还有：${packListText(list)}\n发送 #开${PACKS[kinds[0]].name} 打开`
+// 还能开的包（免费额度 + 卡包）和怎么开
+export const leftHint = left => {
+  const list = PACK_KEYS.filter(k => left[k].total).map(k => `${PACKS[k].name}×${left[k].total}`)
+  if (!list.length) return ''
+  const first = PACK_KEYS.find(k => left[k].total)
+  return `还能开：${list.join('、')}\n发送 #开${PACKS[first].name} 或 #全部开包`
 }
-
 // 卡册筛选：稀有度、名人、性别、地区、所在地、朝代或时代
 function albumFilter (text) {
   if (!text) return { label: '', test: () => true }
@@ -56,8 +55,8 @@ function albumFilter (text) {
 function batchNotes (results) {
   const lines = []
   const changed = results.filter(r => r.tip).map(r => PACKS[r.kind].name)
-  if (changed.length === 1) lines.push(`每日包变成了【${changed[0]}】！`)
-  else if (changed.length) lines.push(`每日包变身：${changed.join('、')}`)
+  if (changed.length === 1) lines.push(`基础包变成了【${changed[0]}】！`)
+  else if (changed.length) lines.push(`基础包变身：${changed.join('、')}`)
   const famous = results.filter(r => r.famous).map(r => r.famous)
   if (famous.length) lines.push(`抽到历史名人：${famous.join('、')}！`)
   const pity = results.filter(r => r.pity).map(r => r.pity)
@@ -110,46 +109,32 @@ export class BillionOpen extends plugin {
     return true
   }
 
-  // 先排好要开的包：每日包（有几率变身）+ 卡包里的包，最多 maxBatch 个
+  // 先排好要开的包：先用免费额度（基础包每天、大洲包每天、黄金包每周、神话包每月），再用卡包里攒的
   async openMany ({ kind, count, all }) {
     const uid = this.e.user_id
-    const cfg = getConfig()
-    const limit = Number(cfg.dailyLimit) || 3
-    const free = cfg.masterNoLimit && this.e.isMaster
-    const want = all ? tuning().maxBatch : count
+    const master = getConfig().masterNoLimit && this.e.isMaster
+    const max = tuning().maxBatch
     const plan = []
     let packs = 0
-
-    if (all || kind === 'base') {
-      // “全部开包”时主人不限次数也只开剩余的每日包，避免无限开
-      const dailyWant = all && free ? 0 : want
-      for (let i = 0; i < dailyWant; i++) {
-        if (!free && await useDaily(uid, limit) === false) break
-        // 每日包变成大洲包、主题包时一次出多张
-        const k = rollDailyPack()
+    let taken = 0
+    for (const k of all ? PACK_KEYS : [kind]) {
+      while ((all || taken < count) && (plan.length === 0 || plan.length + cardsOf(k) <= max)) {
+        // 主人调试：单独开基础包不限个数（全部开包时不算，免得开不完）
+        if (!await takeAny(uid, k, master && !all && k === 'base')) break
+        // 基础包有几率变成别的包（大洲包、主题包会一次出多张）
+        const real = k === 'base' ? rollDailyPack() : k
         const n = packs++
-        for (let j = 0; j < cardsOf(k); j++) plan.push({ kind: k, pack: n, index: j, tip: j || k === 'base' ? '' : `变成了【${PACKS[k].name}】` })
-      }
-    }
-    if (all || kind !== 'base') {
-      // 一包多张：按包数计，但总张数不超过上限（指定开 1 包时，再多张也开）
-      const max = tuning().maxBatch
-      let taken = 0
-      for (const k of all ? PACK_KEYS.filter(x => x !== 'base') : [kind]) {
-        const size = cardsOf(k)
-        while ((all || taken < count) && (plan.length + size <= max || plan.length === 0) && await takePack(uid, k)) {
-          const n = packs++
-          for (let i = 0; i < size; i++) plan.push({ kind: k, pack: n, index: i, tip: '' })
-          taken++
-        }
+        for (let i = 0; i < cardsOf(real); i++) plan.push({ kind: real, pack: n, index: i, tip: i || real === k ? '' : `变成了【${PACKS[real].name}】` })
+        taken++
       }
     }
 
     if (!plan.length) {
-      const hint = bagHint(await getBag(uid))
+      const hint = leftHint(await packsLeft(uid))
       const msg = kind && kind !== 'base'
-        ? `你没有${PACKS[kind].name}${hint ? '\n' + hint : '\n升级、达成成就、#开包签到 都能获得卡包'}`
-        : `今天的 ${limit} 包已经开完了\n${hint || '明天再来吧，也可以发 #开包签到 领一个卡包'}`
+        ? `你没有${PACKS[kind].name}了${hint ? '\n' + hint : '\n升级、达成成就、#开包签到 都能获得卡包'}`
+        : all ? `没有能开的包了${hint ? '' : '，明天再来吧，也可以发 #开包签到 领一个主题包'}`
+          : `今天的基础包开完了\n${hint || '明天再来吧，也可以发 #开包签到 领一个主题包'}`
       await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
       return
     }
@@ -165,14 +150,16 @@ export class BillionOpen extends plugin {
     for (const p of plan) results.push({ ...await openPack(uid, p.kind, p.index), tip: p.tip })
     const notes = results.length === 1 ? results[0].notes : batchNotes(results)
 
-    // 底部提示：每日包还剩几包、卡包还剩什么
-    const bag = await getBag(uid)
+    // 底部提示：还剩几个
+    const left = await packsLeft(uid)
     const footer = []
-    if (all || kind === 'base') footer.push(free ? '主人不限次数' : `今日还剩 ${Math.max(0, limit - await dailyUsed(uid))} 包`)
-    if (kind && kind !== 'base') footer.push(bag[kind] ? `还剩 ${bag[kind]} 个${PACKS[kind].name}` : '')
     if (all) {
-      const left = Object.values(bag).reduce((a, b) => a + b, 0)
-      if (left) footer.push(`卡包里还有 ${left} 个包，再发 #全部开包`)
+      const rest = PACK_KEYS.reduce((sum, k) => sum + left[k].total, 0)
+      if (rest) footer.push(`还有 ${rest} 个包没开，再发 #全部开包`)
+    } else if (kind === 'base') {
+      footer.push(master ? '主人不限次数' : `今日基础包还剩 ${left.base.free} 个`)
+    } else if (left[kind].total) {
+      footer.push(`还剩 ${left[kind].total} 个${PACKS[kind].name}`)
     }
 
     if (single) {
@@ -182,7 +169,7 @@ export class BillionOpen extends plugin {
     } else if (onePack) {
       // 一包多张：先发第一张，#下一张 逐张查看，升级、成就等提示放到最后一张
       const tip = results[0].tip ? `这一包${results[0].tip}！` : ''
-      await setReveal(uid, { name: onePack.name, seqs: results.map(r => r.seq), index: 0, tip, lines: [...batchNotes(results).filter(l => !l.startsWith('每日包')), ...footer] })
+      await setReveal(uid, { name: onePack.name, seqs: results.map(r => r.seq), index: 0, tip, lines: [...batchNotes(results).filter(l => !l.startsWith('基础包')), ...footer] })
       await this.showReveal()
     } else {
       await this.sendBatch(results, [...notes, ...footer], onePack ? onePack.name : '')
@@ -225,13 +212,11 @@ export class BillionOpen extends plugin {
   // 开完后的按钮（只在 QQBot 上显示）
   async nextButtons (favId = null) {
     const uid = this.e.user_id
-    const cfg = getConfig()
-    const limit = Number(cfg.dailyLimit) || 3
-    const free = cfg.masterNoLimit && this.e.isMaster
-    const bag = await getBag(uid)
+    const master = getConfig().masterNoLimit && this.e.isMaster
+    const left = await packsLeft(uid)
     return afterOpenButtons({
-      dailyLeft: free ? 1 : limit - await dailyUsed(uid),
-      bagNames: PACK_KEYS.filter(k => bag[k]).map(k => PACKS[k].name),
+      dailyLeft: master ? 1 : left.base.total,
+      bagNames: PACK_KEYS.filter(k => k !== 'base' && left[k].total).map(k => PACKS[k].name),
       signed: (await getUser(uid))?.sign === today(),
       favId
     })
