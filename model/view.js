@@ -1,7 +1,7 @@
 import { yearText, ageText, rankText } from './person.js'
 import { RARITIES } from './data.js'
 import { talentsOf } from './talents.js'
-import { portraitSvg } from './portrait.js'
+import { portraitSvg, sceneSvg } from './portrait.js'
 import { MAX_LEVEL, levelWeights, weightRates } from './level.js'
 
 const dateText = time => {
@@ -50,7 +50,8 @@ export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4,
     rarity: p.rarityKey,
     rarityName: p.rarityName,
     name: p.name,
-    portrait: portraitSvg(p, 96),
+    // 卡片顶部的横幅场景
+    scene: sceneSvg(p, 512),
     meta: [p.era, p.place, p.sex, p.job],
     born: yearText(p.year),
     // 史前年份是约数，不写卒年
