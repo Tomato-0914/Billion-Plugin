@@ -2,11 +2,11 @@
 // Yz:billion:cards:{用户}         hash  种子 -> 稀有度|获得时间|卡包|名人（普通人为空）|序号
 // Yz:billion:seq:{用户}           该用户已用到的卡片序号（玩家看到、输入的是序号，种子只在内部生成人物用）
 // Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期、
-//                                       last 最近开包日期、streak/best 连续开包天数、night/early 半夜/清晨开包次数、signs 签到天数
+//                                       last 最近开包日期、streak/best 连续开包天数、night/early 半夜/清晨开包次数、signs 签到天数、
+//                                       goldWeek/mythMonth 签到领过黄金包的周、神话包的月，mythSign 签到送的神话包还剩几个没开
 // Yz:billion:bag:{用户}           hash  卡包 -> 数量
 // Yz:billion:ach:{用户}           set   已达成的成就
 // Yz:billion:fav:{用户}           set   收藏的卡片编号
-// Yz:billion:quota:{用户}:{卡包}:{周期}  免费额度已用数量（日、周、月）
 // Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
 // Yz:billion:names               hash  用户 -> 最近一次的昵称
 // Yz:billion:reveal:{用户}        一包多张时还没看完的卡（JSON，6 小时过期）
@@ -19,7 +19,7 @@ export const today = (offset = 0) => {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
 }
 
-// ---- 免费额度：按天、周（周一开始）、月重置 ----
+// ---- 周期：天、周（周一开始）、月 ----
 const pad = n => String(n).padStart(2, '0')
 export function periodKey (per) {
   const d = new Date()
@@ -28,36 +28,6 @@ export function periodKey (per) {
   const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
   return `W${monday.getFullYear()}${pad(monday.getMonth() + 1)}${pad(monday.getDate())}`
 }
-const QUOTA_TTL = { day: 2 * 86400, week: 8 * 86400, month: 32 * 86400 }
-const quotaKey = (uid, kind, per) => `${PREFIX}:quota:${uid}:${kind}:${periodKey(per)}`
-
-export async function quotaUsed (uid, kind, per) {
-  return Number(await redis.get(quotaKey(uid, kind, per))) || 0
-}
-
-// 用掉一个免费额度，超出时退回并返回 false
-export async function useQuota (uid, kind, per, limit) {
-  const key = quotaKey(uid, kind, per)
-  const used = await redis.incr(key)
-  if (used === 1) await redis.expire(key, QUOTA_TTL[per])
-  if (used > limit) {
-    await redis.decr(key)
-    return false
-  }
-  return true
-}
-
-// 合并时已用数量取两边较大的，合并不会多出免费包
-export async function mergeQuota (from, to, list) {
-  for (const { kind, per } of list) {
-    const a = await quotaUsed(from, kind, per)
-    if (a > await quotaUsed(to, kind, per)) {
-      await redis.set(quotaKey(to, kind, per), String(a))
-      await redis.expire(quotaKey(to, kind, per), QUOTA_TTL[per])
-    }
-  }
-}
-
 // ---- 卡片 ----
 const cardsKey = uid => `${PREFIX}:cards:${uid}`
 const seqKey = uid => `${PREFIX}:seq:${uid}`
@@ -116,18 +86,21 @@ export async function findCard (uid, no) {
 }
 
 // ---- 用户 ----
-const USER_FIELDS = ['exp', 'draws', 'lv', 'p2', 'p3', 'p4', 'streak', 'best', 'night', 'early', 'signs']
+const USER_FIELDS = ['exp', 'draws', 'lv', 'p2', 'p3', 'p4', 'streak', 'best', 'night', 'early', 'signs', 'mythSign']
+const USER_TEXT = ['sign', 'last', 'goldWeek', 'mythMonth']
 
 export async function getUser (uid) {
   const raw = await redis.hGetAll(`${PREFIX}:user:${uid}`)
   if (!raw || !Object.keys(raw).length) return null
-  const user = { sign: raw.sign || '', last: raw.last || '' }
+  const user = {}
+  for (const k of USER_TEXT) user[k] = raw[k] || ''
   for (const k of USER_FIELDS) user[k] = Number(raw[k]) || 0
   return user
 }
 
 export async function saveUser (uid, user) {
-  const data = { sign: user.sign || '', last: user.last || '' }
+  const data = {}
+  for (const k of USER_TEXT) data[k] = user[k] || ''
   for (const k of USER_FIELDS) data[k] = String(user[k] || 0)
   await redis.hSet(`${PREFIX}:user:${uid}`, data)
 }

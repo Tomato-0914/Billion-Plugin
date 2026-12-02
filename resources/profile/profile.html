@@ -17,9 +17,9 @@
       </div>
     </div>
     <div class="today">
-      <div><small>免费包还剩</small><strong>{{freeLeft}} 个</strong></div>
+      <div><small>基础包</small><strong>{{baseLeft}} 个</strong></div>
       <div><small>今日签到</small><strong class="{{if !signed}}no{{/if}}">{{if signed}}已签到{{else}}#开包签到{{/if}}</strong></div>
-      <div><small>卡包里存着</small><strong>{{packTotal}} 个</strong></div>
+      <div><small>卡包共</small><strong>{{packTotal}} 个</strong></div>
     </div>
 
     <h2>当前几率 · 等级越高越容易出稀有卡</h2>
@@ -38,14 +38,7 @@
     </div>
     {{/each}}
 
-    <h2>免费额度 · 到期重置，不累积</h2>
-    <div class="packs">
-      {{each free f}}
-      <div class="pack {{f.key}}{{if !f.left}} used{{/if}}"><b>{{f.name}}<em>{{f.left}}/{{f.n}}</em></b><span>{{f.per}} · #开{{f.name}}</span></div>
-      {{/each}}
-    </div>
-
-    <h2>卡包里存着的 · 升级、签到、成就获得</h2>
+    <h2>我的卡包 · 签到、升级、成就获得，没开的一直留着</h2>
     {{if packs.length}}
     <div class="packs">
       {{each packs p}}
@@ -53,8 +46,9 @@
       {{/each}}
     </div>
     {{else}}
-    <div class="empty">还没有存着的卡包。升级、达成成就、每天 #开包签到 都能获得。</div>
+    <div class="empty">卡包是空的，发送 #开包签到 领取今天的卡包。</div>
     {{/if}}
+    <div class="note">{{signNote}}</div>
   </div>
   <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
 </div>

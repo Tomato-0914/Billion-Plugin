@@ -2,14 +2,13 @@
 import { generatePerson, rollRarity } from './person.js'
 import { RARITIES } from './data.js'
 import { newId } from './rng.js'
-import { PACKS, PACK_KEYS, levelRewards, rollSignPacks, packListText, allowances } from './packs.js'
+import { PACKS, PACK_KEYS, levelRewards, rollSignPacks, packListText, signRewards } from './packs.js'
 import { CARD_EXP, tuning, levelOf, levelWeights, oddsChange } from './level.js'
 import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
   today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved,
-  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, mergeQuota, listFav,
-  quotaUsed, useQuota, getBag, takePack
+  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, listFav, periodKey, getBag, takePack
 } from './store.js'
 
 // 主题包：换编号重新生成，直到符合主题（存下来的编号以后还原出的还是这个人）
@@ -36,7 +35,7 @@ export async function loadUser (uid) {
     // 等级上线前就有卡的人：按已有卡片补经验，不补发等级奖励
     const cards = await listCards(uid)
     const exp = cards.reduce((sum, c) => sum + CARD_EXP[c.rarity], 0)
-    user = { exp, draws: cards.length, lv: levelOf(exp).lv, p2: 0, p3: 0, p4: 0, sign: '', last: '', streak: 0, best: 0, night: 0, early: 0, signs: 0 }
+    user = { exp, draws: cards.length, lv: levelOf(exp).lv, p2: 0, p3: 0, p4: 0, sign: '', last: '', streak: 0, best: 0, night: 0, early: 0, signs: 0, goldWeek: '', mythMonth: '', mythSign: 0 }
     await saveUser(uid, user)
   }
   return user
@@ -69,6 +68,8 @@ export async function openPack (uid, kind, index = 0) {
   const id = famous ? newId() : pickId(rarity, pack)
   const seq = await addCard(uid, id, rarity, kind, famous?.key)
 
+  // 开神话包：算作用掉一个签到送的神话包
+  if (kind === 'myth' && user.mythSign > 0) user.mythSign--
   for (const t of [2, 3, 4]) user[`p${t}`] = rarity >= t ? 0 : counts[t]
   user.exp += CARD_EXP[rarity]
   user.draws++
@@ -135,16 +136,37 @@ export async function achievementState (uid, user) {
   return { stats: collectStats(people, user, { cards, favs: favs.size }), achieved: await getAchieved(uid) }
 }
 
-// 签到：今天签过返回 null，否则返回送的卡包列表
+// 签到：今天签过返回 null，否则返回 { packs 全部卡包, theme 今日主题包, extra 额外的包, gold, myth, mythHeld }
+// 每天：基础包、各大洲包、今日主题包（有几率再送一个）；每周第一次：黄金包；
+// 每月第一次：神话包，但上次签到送的神话包没开完时先不送（其他途径的神话包不算）
 export async function signIn (uid) {
   const user = await loadUser(uid)
   if (user.sign === today()) return null
   user.sign = today()
   user.signs++
-  const packs = rollSignPacks(Math.random, tuning().signExtra)
+  const R = signRewards()
+  const packs = R.daily.flatMap(([k, n]) => Array(n).fill(k))
+  let gold = 0
+  let myth = 0
+  let mythHeld = false
+  if (R.gold && user.goldWeek !== periodKey('week')) {
+    user.goldWeek = periodKey('week')
+    gold = R.gold
+  }
+  if (R.myth && user.mythMonth !== periodKey('month')) {
+    if (user.mythSign > 0) mythHeld = true
+    else {
+      user.mythMonth = periodKey('month')
+      user.mythSign = R.myth
+      myth = R.myth
+    }
+  }
+  packs.push(...Array(gold).fill('gold'), ...Array(myth).fill('myth'))
+  const [theme, extra] = rollSignPacks(Math.random, tuning().signExtra)
+  packs.push(theme, ...(extra ? [extra] : []))
   await saveUser(uid, user)
   await addPacks(uid, packs)
-  return packs
+  return { packs, theme, extra, gold, myth, mythHeld }
 }
 
 // QQBot 用户绑定 QQ 后，QQBot-Plugin 会把 e.user_id 换成 QQ 号，openid 放在 e._raw_user_id。
@@ -175,13 +197,15 @@ export async function mergeOpenid (e) {
     best: Math.max(from.best, to.best),
     night: from.night + to.night,
     early: from.early + to.early,
-    signs: from.signs + to.signs
+    signs: from.signs + to.signs,
+    goldWeek: [from.goldWeek, to.goldWeek].sort().pop(),
+    mythMonth: [from.mythMonth, to.mythMonth].sort().pop(),
+    mythSign: from.mythSign + to.mythSign
   })
   const bag = await getBag(openid)
   await addPacks(uin, Object.entries(bag).flatMap(([k, c]) => Array(c).fill(k)))
   await addAchievedFrom(openid, uin)
   await addFavFrom(openid, uin)
-  await mergeQuota(openid, uin, allowances())
   logger.mark(`[众生图鉴] QQBot 用户 ${openid} 已绑定 ${uin}，合并 ${n} 张卡`)
   return n
 }
@@ -198,26 +222,15 @@ export async function prepare (e) {
   return merged
 }
 
-// ---- 免费额度 + 卡包 ----
-// 每种包还能开几个：{ kind: { free, bag, total, per } }
+// ---- 卡包 ----
+// 每种包还有几个：{ kind: { total } }
 export async function packsLeft (uid) {
   const bag = await getBag(uid)
-  const out = {}
-  for (const k of PACK_KEYS) out[k] = { free: 0, freeTotal: 0, bag: bag[k] || 0, per: '' }
-  for (const { kind, per, n } of allowances()) {
-    out[kind].free = Math.max(0, n - await quotaUsed(uid, kind, per))
-    out[kind].freeTotal = n
-    out[kind].per = per
-  }
-  for (const k of PACK_KEYS) out[k].total = out[k].free + out[k].bag
-  return out
+  return Object.fromEntries(PACK_KEYS.map(k => [k, { total: bag[k] || 0 }]))
 }
 
-// 取一个包：先用免费额度，再用卡包；返回 'free' / 'bag' / null。unlimited：主人调试时基础包不限
+// 取一个包；unlimited：主人调试时基础包不限
 export async function takeAny (uid, kind, unlimited = false) {
   if (unlimited) return 'free'
-  const a = allowances().find(x => x.kind === kind)
-  if (a && await useQuota(uid, kind, a.per, a.n)) return 'free'
-  if (await takePack(uid, kind)) return 'bag'
-  return null
+  return await takePack(uid, kind) ? 'bag' : null
 }

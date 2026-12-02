@@ -31,7 +31,7 @@ const ownerName = e => e.sender?.card || e.sender?.nickname || '旅人'
 
 const spanText = years => years >= 10000 ? `${+(years / 10000).toFixed(1)} 万年` : `${years} 年`
 
-// 还能开的包（免费额度 + 卡包）和怎么开
+// 卡包里还能开的包和怎么开
 export const leftHint = left => {
   const list = PACK_KEYS.filter(k => left[k].total).map(k => `${PACKS[k].name}×${left[k].total}`)
   if (!list.length) return ''
@@ -109,7 +109,7 @@ export class BillionOpen extends plugin {
     return true
   }
 
-  // 先排好要开的包：先用免费额度（基础包每天、大洲包每天、黄金包每周、神话包每月），再用卡包里攒的
+  // 先排好要开的包：都从卡包里取（签到、升级、成就获得）
   async openMany ({ kind, count, all }) {
     const uid = this.e.user_id
     const master = getConfig().masterNoLimit && this.e.isMaster
@@ -131,11 +131,10 @@ export class BillionOpen extends plugin {
 
     if (!plan.length) {
       const hint = leftHint(await packsLeft(uid))
-      const msg = kind && kind !== 'base'
-        ? `你没有${PACKS[kind].name}了${hint ? '\n' + hint : '\n升级、达成成就、#开包签到 都能获得卡包'}`
-        : all ? `没有能开的包了${hint ? '' : '，明天再来吧，也可以发 #开包签到 领一个主题包'}`
-          : `今天的基础包开完了\n${hint || '明天再来吧，也可以发 #开包签到 领一个主题包'}`
-      await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
+      const signed = (await getUser(uid))?.sign === today()
+      const how = signed ? '明天签到再领，升级、达成成就也会送卡包' : '今天还没签到，发送 #开包签到 领取今天的卡包'
+      const what = kind && kind !== 'base' ? `你没有${PACKS[kind].name}了` : all ? '没有能开的包了' : signed ? '基础包开完了' : '没有基础包了'
+      await this.reply(withButtons(this.e, `${what}\n${hint || how}`, ...await this.nextButtons()))
       return
     }
 
@@ -157,7 +156,7 @@ export class BillionOpen extends plugin {
       const rest = PACK_KEYS.reduce((sum, k) => sum + left[k].total, 0)
       if (rest) footer.push(`还有 ${rest} 个包没开，再发 #全部开包`)
     } else if (kind === 'base') {
-      footer.push(master ? '主人不限次数' : `今日基础包还剩 ${left.base.free} 个`)
+      footer.push(master ? '主人不限次数' : `基础包还剩 ${left.base.total} 个`)
     } else if (left[kind].total) {
       footer.push(`还剩 ${left[kind].total} 个${PACKS[kind].name}`)
     }

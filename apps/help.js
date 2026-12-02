@@ -18,7 +18,7 @@ export class BillionHelp extends plugin {
   }
 
   async help () {
-    const a = getConfig().allowance || {}
+    const a = getConfig().signReward || {}
     const groups = [{
       title: '开包与收藏',
       list: [
@@ -34,7 +34,7 @@ export class BillionHelp extends plugin {
       title: '养成',
       list: [
         { cmd: '#卡包', desc: '等级、当前几率、保底进度、卡包' },
-        { cmd: '#开包签到', desc: '每天必得今日主题包' },
+        { cmd: '#开包签到', desc: '领取今天的卡包' },
         { cmd: '#今日主题', desc: '今天轮到哪个主题包' },
         { cmd: '#开包成就', desc: '成就进度，达成送卡包' },
         { cmd: '#开包排行', desc: '本群收藏排行' }
@@ -56,7 +56,7 @@ export class BillionHelp extends plugin {
       })
     }
     const img = await render('help', {
-      allowance: `每天 ${a.base ?? 10} 个基础包、每个大洲包各 ${a.region ?? 1} 个，每周 ${a.gold ?? 1} 个黄金包，每月 ${a.myth ?? 1} 个神话包`,
+      allowance: `每天签到领 ${a.base ?? 10} 个基础包、每个大洲包各 ${a.region ?? 1} 个和今日主题包，每周第一次签到送黄金包，每月第一次送神话包`,
       groups,
       rarities: rarityList(),
       grades: ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX'],
