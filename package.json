@@ -4,6 +4,6 @@
   "description": "众生图鉴：从人类历史上出生过的所有人里开包抽卡（TRSS-Yunzai 插件）",
   "type": "module",
   "scripts": {
-    "test": "node tests/sim.js && node tests/game.js"
+    "test": "node tests/sim.js && node tests/game.js && node tests/famous.js"
   }
 }
