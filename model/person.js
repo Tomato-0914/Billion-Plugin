@@ -1,4 +1,5 @@
 import { makeRng, pickWeighted, pick } from './rng.js'
+import { isBlockedName } from './blocklist.js'
 import {
   BIRTH_SEGMENTS, BIRTH_CAP, DEATH_CAP, HUMANS_EVER, REGIONS, REGION_SHARES, REGION_FROM, PLACES,
   CN_ERAS, JP_ERAS, WORLD_ERAS, ANCIENT_NAME, CN_SURNAMES, CN_GIVEN, WORLD_NAMES,
@@ -88,7 +89,14 @@ export const ageText = months => {
   return m ? `${y}岁${m}个月` : `${y}岁`
 }
 
+// 撞上敏感名字就重新起一个（只有撞上时才多用随机数，其他人不受影响）
 function makeName (r, region, place, year, sex) {
+  let name = rawName(r, region, place, year, sex)
+  for (let i = 0; i < 10 && isBlockedName(name); i++) name = rawName(r, region, place, year, sex)
+  return name
+}
+
+function rawName (r, region, place, year, sex) {
   const female = sex === '女'
   const noWriting = region === 'cn' ? year < -2070 : year < -3000
   if (noWriting) return pick(r, ANCIENT_NAME.head) + pick(r, ANCIENT_NAME.tail)

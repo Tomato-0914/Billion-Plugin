@@ -5,6 +5,7 @@ import { RARITIES, DEATH_CAP, BIRTH_CAP } from '../model/data.js'
 import { makeRng, newId } from '../model/rng.js'
 import { cardText } from '../model/card.js'
 import { talentsOf } from '../model/talents.js'
+import { isBlockedName } from '../model/blocklist.js'
 
 const N = 200000
 const rand = makeRng(20261201)
@@ -26,6 +27,7 @@ for (let i = 0; i < N; i++) {
   lifeSum += p.life
 
   assert.ok(p.name && p.name.length <= 12, `名字异常 ${p.name}`)
+  assert.ok(!isBlockedName(p.name), `生成了敏感名字 ${p.name}`)
   assert.ok(p.year <= BIRTH_CAP, '出生晚于上限')
   assert.ok(p.year + p.life / 12 <= DEATH_CAP + 1, `去世晚于 ${DEATH_CAP}: ${p.year} + ${p.life}`)
   assert.ok(p.age >= 0 && p.age <= p.life && p.left === p.life - p.age)

@@ -7,6 +7,7 @@ import { cardView } from '../model/view.js'
 import { FAMOUS_SHARE_FIXED, tuning } from '../model/level.js'
 import { famousPool, pickFamous, famousPerson } from '../model/famous.js'
 import { cleanName, nameSeed, namesakeOptions } from '../model/namesake.js'
+import { isBlockedName } from '../model/blocklist.js'
 import { withButtons, button } from '../model/buttons.js'
 
 const lastUse = new Map()
@@ -76,6 +77,10 @@ export class BillionFun extends plugin {
     const name = cleanName(this.e.msg.replace(prefix, ''))
     if (!name) {
       await this.reply(`名字只能用中文或字母，最多 12 个字，例如 #${label} 张三`)
+      return true
+    }
+    if (isBlockedName(name)) {
+      await this.reply('这个名字换一个吧')
       return true
     }
     const key = `${this.e.user_id}:${label}`
