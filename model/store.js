@@ -9,6 +9,7 @@
 // Yz:billion:daily:{用户}:{日期}   今日已开包数
 // Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
 // Yz:billion:names               hash  用户 -> 最近一次的昵称
+// Yz:billion:reveal:{用户}        一包多张时还没看完的卡（JSON，6 小时过期）
 // Yz:billion:merged:{openid}     QQBot 用户绑定 QQ 后，openid 下的数据已并入的 QQ 号（旧数据保留不删）
 const PREFIX = 'Yz:billion'
 
@@ -209,5 +210,20 @@ export async function mergeDaily (from, to) {
     const key = `${PREFIX}:daily:${to}:${today()}`
     await redis.set(key, String(a))
     await redis.expire(key, 2 * 24 * 3600)
+  }
+}
+
+// ---- 一包多张：逐张查看 ----
+const revealKey = uid => `${PREFIX}:reveal:${uid}`
+
+export async function setReveal (uid, data) {
+  await redis.set(revealKey(uid), JSON.stringify(data), { EX: 6 * 3600 })
+}
+
+export async function getReveal (uid) {
+  try {
+    return JSON.parse(await redis.get(revealKey(uid)) || 'null')
+  } catch {
+    return null
   }
 }

@@ -2,14 +2,14 @@ import { yearText } from '../model/person.js'
 import { RARITIES, REGIONS } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, dailyUsed, findCard, listCards, getBag, takePack, getUser, today, listFav, addFav, delFav } from '../model/store.js'
+import { useDaily, dailyUsed, findCard, listCards, getBag, takePack, getUser, today, listFav, addFav, delFav, setReveal, getReveal } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, miniView, livedText } from '../model/view.js'
 import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText, cardsOf } from '../model/packs.js'
 import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
 import { tuning, oddsChange } from '../model/level.js'
-import { withButtons, afterOpenButtons, button, imageWithText } from '../model/buttons.js'
+import { withButtons, afterOpenButtons, button, imageWithText, isQQBot } from '../model/buttons.js'
 
 const PAGE_SIZE = 15
 const PACK_NAMES = Object.values(PACKS).map(p => p.name.replace(/包$/, '')).join('|')
@@ -86,6 +86,7 @@ export class BillionOpen extends plugin {
         { reg: `^#?开(包\\s*)?((${PACK_NAMES})包?)?\\s*([x×*]\\s*)?\\d*\\s*[包个]?$`, fnc: 'open' },
         { reg: ALL_REG.source, fnc: 'open' },
         // #卡册 / #卡册2 / #卡册 传说 / #卡册 名人2 …（排行另有指令）
+        { reg: '^#?(下一张|下张)$', fnc: 'next' },
         { reg: '^#?(我的)?卡册(?!排行)\\s*[^\\d\\s]*\\s*\\d*$', fnc: 'album' },
         { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' },
         // “#收藏 编号”收藏一张卡；收藏夹必须带“夹”字（#收藏夹2 是第 2 页），或者 #我的收藏
@@ -178,9 +179,47 @@ export class BillionOpen extends plugin {
       const r = results[0]
       const tips = r.tip ? [`这一包${r.tip}！`] : []
       await this.sendCard(r, [...tips, ...notes, ...footer])
+    } else if (onePack) {
+      // 一包多张：先发第一张，#下一张 逐张查看，升级、成就等提示放到最后一张
+      const tip = results[0].tip ? `这一包${results[0].tip}！` : ''
+      await setReveal(uid, { name: onePack.name, seqs: results.map(r => r.seq), index: 0, tip, lines: [...batchNotes(results).filter(l => !l.startsWith('每日包')), ...footer] })
+      await this.showReveal()
     } else {
       await this.sendBatch(results, [...notes, ...footer], onePack ? onePack.name : '')
     }
+  }
+
+  async next () {
+    const reveal = await getReveal(this.e.user_id)
+    if (!reveal || reveal.index >= reveal.seqs.length - 1) {
+      await this.reply(withButtons(this.e, '没有还没看的卡了，发送 #开包 开新的一包', ...await this.nextButtons()))
+      return true
+    }
+    reveal.index++
+    await setReveal(this.e.user_id, reveal)
+    await this.showReveal(reveal)
+    return true
+  }
+
+  // 一包多张：展示当前这一张
+  async showReveal (reveal = null) {
+    reveal ??= await getReveal(this.e.user_id)
+    const { name, seqs, index } = reveal
+    const card = await findCard(this.e.user_id, String(seqs[index]))
+    if (!card) return
+    const last = index === seqs.length - 1
+    const person = personOf(card)
+    const head = `${name} 第 ${index + 1}/${seqs.length} 张`
+    const lines = [index === 0 ? reveal.tip : '', head]
+    if (last) lines.push('这包开完了', ...reveal.lines)
+    else if (!isQQBot(this.e)) lines.push('发送 #下一张 继续')
+    const text = lines.filter(Boolean).join('\n')
+    const img = await render('card', cardView(person, { owner: ownerName(this.e), time: card.time, pack: name }), this.e.user_id)
+    const msg = img ? imageWithText(this.e, img, text) : `${cardText(person)}\n—— ${text.replace(/\n/g, '\n—— ')}`
+    const buttons = last
+      ? await this.nextButtons(card.seq)
+      : [[button('下一张', '#下一张'), button('收藏', `#收藏 ${card.seq}`)]]
+    await this.reply(withButtons(this.e, msg, ...buttons))
   }
 
   // 开完后的按钮（只在 QQBot 上显示）
