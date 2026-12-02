@@ -119,7 +119,19 @@ assert.equal(await signIn('s'), null)
 assert.equal((await loadUser('s')).sign, today())
 assert.equal((await loadUser('s')).signs, 1)
 
-// 主题包：开出来的人都符合主题，还原后也一样；至少稀有
+// 一包几张
+const { cardsOf } = await import('../model/packs.js')
+assert.equal(cardsOf('base'), 1)
+assert.equal(cardsOf('famous'), 1)
+assert.equal(cardsOf('triple'), 3)
+assert.equal(cardsOf('europe'), 3)
+assert.equal(cardsOf('tang'), 5)
+// 多张的包只有第一张有稀有度下限
+let low = 0
+for (let i = 0; i < 200; i++) if ((await openPack('multi', 'tang', 1)).rarity === 0) low++
+assert.ok(low > 100, '主题包第 2 张以后不该有稀有度下限')
+
+// 主题包：开出来的人都符合主题，还原后也一样；第一张至少稀有
 for (const k of THEME_KEYS) {
   for (let i = 0; i < 15; i++) {
     const r = await openPack('theme', k)

@@ -1,4 +1,5 @@
 import { pickWeighted } from './rng.js'
+import { getConfig } from './config.js'
 
 // 卡包。key 会存进卡片记录，已有的包不要改 key 和 regions，只能加新包
 // floor：至少出这个稀有度（0 普通 1 稀有 2 史诗）
@@ -15,10 +16,10 @@ export const PACKS = {
   // 必出名人（传说或神话）
   famous: { name: '名人包', floor: 3, famous: true },
   // 一包 3 张
-  triple: { name: '三连包', cards: 3 }
+  triple: { name: '三连包' }
 }
 
-// 主题包：每天轮换一个。regions 决定生成范围，filter 决定收不收（不符合就换下一个编号再生成），至少稀有
+// 主题包：每天轮换一个。regions 决定生成范围，filter 决定收不收（不符合就换下一个编号再生成），每包第一张至少稀有
 // key 和 regions、filter 存进卡片后就不能再改
 const THEMES = [
   ['tang', '唐朝包', '只出唐朝的人', ['cn'], p => p.era === '唐'],
@@ -48,6 +49,16 @@ export function themeOfDay (offset = 0) {
   return THEME_KEYS[((day % THEME_KEYS.length) + THEME_KEYS.length) % THEME_KEYS.length]
 }
 export const REGION_PACKS = ['cn', 'asia', 'europe', 'africa', 'americas', 'oceania']
+
+// 一包几张：基础包、稀有包、史诗包、名人包 1 张；三连包 3 张；大洲包、主题包按配置（默认 3 张、5 张）
+export function cardsOf (kind) {
+  const pack = PACKS[kind]
+  if (!pack) return 1
+  if (kind === 'triple') return 3
+  const c = getConfig().packCards || {}
+  const n = pack.theme ? c.theme ?? 5 : REGION_PACKS.includes(kind) ? c.region ?? 3 : 1
+  return Math.max(1, Math.min(10, Math.round(Number(n) || 1)))
+}
 
 // “欧洲”“欧洲包” -> europe
 export function findPack (name) {

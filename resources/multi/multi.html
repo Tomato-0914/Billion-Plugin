@@ -8,7 +8,7 @@
 <body>
 <div id="container">
   <div class="top">
-    <h1>{{owner}} 开出 {{total}} 张卡</h1>
+    <h1>{{if packName}}{{owner}}的{{packName}} · {{total}} 张{{else}}{{owner}} 开出 {{total}} 张卡{{/if}}</h1>
     <div class="counts">{{each counts c}}<span class="chip r-{{c.key}}">{{c.name}} ×{{c.n}}</span>{{/each}}</div>
   </div>
   <div class="grid">

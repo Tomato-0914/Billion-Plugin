@@ -5,7 +5,7 @@ import { getConfig } from '../model/config.js'
 import { useDaily, dailyUsed, findCard, listCards, getBag, takePack, getUser, today, listFav, addFav, delFav } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, miniView, livedText } from '../model/view.js'
-import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText } from '../model/packs.js'
+import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText, cardsOf } from '../model/packs.js'
 import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
 import { tuning, oddsChange } from '../model/level.js'
@@ -56,7 +56,8 @@ function albumFilter (text) {
 function batchNotes (results) {
   const lines = []
   const changed = results.filter(r => r.tip).map(r => PACKS[r.kind].name)
-  if (changed.length) lines.push(`每日包变身：${changed.join('、')}`)
+  if (changed.length === 1) lines.push(`每日包变成了【${changed[0]}】！`)
+  else if (changed.length) lines.push(`每日包变身：${changed.join('、')}`)
   const famous = results.filter(r => r.famous).map(r => r.famous)
   if (famous.length) lines.push(`抽到历史名人：${famous.join('、')}！`)
   const pity = results.filter(r => r.pity).map(r => r.pity)
@@ -116,24 +117,28 @@ export class BillionOpen extends plugin {
     const free = cfg.masterNoLimit && this.e.isMaster
     const want = all ? tuning().maxBatch : count
     const plan = []
+    let packs = 0
 
     if (all || kind === 'base') {
       // “全部开包”时主人不限次数也只开剩余的每日包，避免无限开
       const dailyWant = all && free ? 0 : want
       for (let i = 0; i < dailyWant; i++) {
         if (!free && await useDaily(uid, limit) === false) break
+        // 每日包变成大洲包、主题包时一次出多张
         const k = rollDailyPack()
-        plan.push({ kind: k, tip: k === 'base' ? '' : `变成了【${PACKS[k].name}】` })
+        const n = packs++
+        for (let j = 0; j < cardsOf(k); j++) plan.push({ kind: k, pack: n, index: j, tip: j || k === 'base' ? '' : `变成了【${PACKS[k].name}】` })
       }
     }
     if (all || kind !== 'base') {
-      // 三连包一包 3 张：按包数计，但总张数不超过上限
+      // 一包多张：按包数计，但总张数不超过上限（指定开 1 包时，再多张也开）
       const max = tuning().maxBatch
       let taken = 0
       for (const k of all ? PACK_KEYS.filter(x => x !== 'base') : [kind]) {
-        const size = PACKS[k].cards || 1
-        while ((all || taken < count) && plan.length + size <= max && await takePack(uid, k)) {
-          for (let i = 0; i < size; i++) plan.push({ kind: k, tip: '' })
+        const size = cardsOf(k)
+        while ((all || taken < count) && (plan.length + size <= max || plan.length === 0) && await takePack(uid, k)) {
+          const n = packs++
+          for (let i = 0; i < size; i++) plan.push({ kind: k, pack: n, index: i, tip: '' })
           taken++
         }
       }
@@ -149,12 +154,14 @@ export class BillionOpen extends plugin {
     }
 
     const single = plan.length === 1
-    await this.reply(single
-      ? `${plan[0].kind === 'base' ? '' : PACKS[plan[0].kind].name}开包中…`
-      : kind && PACKS[kind]?.cards ? `${PACKS[kind].name}开包中…` : `一口气开出 ${plan.length} 张卡…`)
+    // 只开了 1 包（可能是一包多张）时显示包名
+    const onePack = packs === 1 ? PACKS[plan[0].kind] : null
+    await this.reply(onePack
+      ? `${plan[0].kind === 'base' ? '' : onePack.name}开包中…`
+      : `一口气开 ${packs} 包，共 ${plan.length} 张卡…`)
 
     const results = []
-    for (const p of plan) results.push({ ...await openPack(uid, p.kind), tip: p.tip })
+    for (const p of plan) results.push({ ...await openPack(uid, p.kind, p.index), tip: p.tip })
     const notes = results.length === 1 ? results[0].notes : batchNotes(results)
 
     // 底部提示：每日包还剩几包、卡包还剩什么
@@ -172,7 +179,7 @@ export class BillionOpen extends plugin {
       const tips = r.tip ? [`这一包${r.tip}！`] : []
       await this.sendCard(r, [...tips, ...notes, ...footer])
     } else {
-      await this.sendBatch(results, [...notes, ...footer])
+      await this.sendBatch(results, [...notes, ...footer], onePack ? onePack.name : '')
     }
   }
 
@@ -205,13 +212,15 @@ export class BillionOpen extends plugin {
   }
 
   // 多包拼成一张图，稀有度高的在前
-  async sendBatch (results, lines) {
+  // packName：只开了一包时的包名，图上显示“欧洲包 · 3 张”
+  async sendBatch (results, lines, packName = '') {
     const text = lines.filter(Boolean).join('\n')
     const sorted = [...results].sort((a, b) => b.rarity - a.rarity)
     const counts = RARITIES.map((t, i) => ({ key: t.key, name: t.name, n: results.filter(r => r.rarity === i).length })).filter(c => c.n)
     const img = await render('multi', {
       owner: ownerName(this.e),
       total: results.length,
+      packName,
       counts,
       cards: sorted.map(r => miniView(r.person, r.kind === 'base' ? '' : PACKS[r.kind].name))
     }, this.e.user_id)

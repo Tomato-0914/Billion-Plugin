@@ -41,11 +41,12 @@ export async function loadUser (uid) {
   return user
 }
 
-// 开一包 kind（卡包的扣除由调用方负责），返回 { person, id, rarity, kind, notes }
-export async function openPack (uid, kind) {
+// 开一张卡（卡包的扣除由调用方负责），返回 { person, id, rarity, kind, notes }
+// index：这张是包里的第几张（从 0 开始），多张的包只有第一张享受稀有度下限
+export async function openPack (uid, kind, index = 0) {
   const user = await loadUser(uid)
   const pack = PACKS[kind]
-  const floor = pack.floor || 0
+  const floor = index > 0 ? 0 : pack.floor || 0
 
   // 保底：本包算上之后连续没出过的包数
   const counts = { 2: user.p2 + 1, 3: user.p3 + 1, 4: user.p4 + 1 }
