@@ -2,7 +2,7 @@ import { RARITIES } from '../model/data.js'
 import { getConfig } from '../model/config.js'
 import { getBag, dailyUsed, today } from '../model/store.js'
 import { render } from '../model/render.js'
-import { PACKS, PACK_KEYS, packListText } from '../model/packs.js'
+import { PACKS, PACK_KEYS, packListText, themeOfDay } from '../model/packs.js'
 import { PITY, MAX_LEVEL, levelOf, levelWeights, weightRates } from '../model/level.js'
 import { ACHIEVEMENTS } from '../model/achieve.js'
 import { loadUser, signIn, achievementState, prepare } from '../model/game.js'
@@ -22,7 +22,8 @@ export class BillionBag extends plugin {
       rule: [
         { reg: '^#?(我的)?卡包$|^#?开包信息$', fnc: 'bag' },
         { reg: '^#?开包签到$', fnc: 'sign' },
-        { reg: '^#?开包成就$', fnc: 'achieve' }
+        { reg: '^#?开包成就$', fnc: 'achieve' },
+        { reg: '^#?(今日|今天的?)主题包?$', fnc: 'theme' }
       ]
     })
   }
@@ -91,14 +92,28 @@ export class BillionBag extends plugin {
     await this.prepare()
     const uid = this.e.user_id
     await withLock(uid, async () => {
-      const kind = await signIn(uid)
-      if (!kind) {
+      const packs = await signIn(uid)
+      if (!packs) {
         await this.reply('今天已经签过到了，明天再来吧')
         return
       }
-      await this.reply(withButtons(this.e, `签到成功，获得【${PACKS[kind].name}】\n发送 #开${PACKS[kind].name} 打开`,
-        [button(`开${PACKS[kind].name}`, `#开${PACKS[kind].name}`), button('卡包', '#卡包')]))
+      const theme = PACKS[packs[0]]
+      const extra = packs[1] ? `\n额外获得【${PACKS[packs[1]].name}】` : ''
+      await this.reply(withButtons(this.e, `签到成功，获得今日主题包【${theme.name}】（${theme.desc}）${extra}\n发送 #开${theme.name} 打开`,
+        [button(`开${theme.name}`, `#开${theme.name}`), packs[1] ? button(`开${PACKS[packs[1]].name}`, `#开${PACKS[packs[1]].name}`) : null, button('卡包', '#卡包')].filter(Boolean)))
     }, () => this.reply('稍等一下，上一包还没开完'))
+    return true
+  }
+
+  async theme () {
+    const t = PACKS[themeOfDay()]
+    const next = PACKS[themeOfDay(1)]
+    const has = (await getBag(this.e.user_id))[themeOfDay()]
+    await this.reply(withButtons(this.e, [
+      `今日主题包：【${t.name}】${t.desc}，至少稀有`,
+      '每天签到必得一个，每日包也有几率变成它',
+      `明天换成：【${next.name}】`
+    ].join('\n'), [has ? button(`开${t.name}`, `#开${t.name}`) : button('签到领包', '#开包签到'), button('卡包', '#卡包')]))
     return true
   }
 

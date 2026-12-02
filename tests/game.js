@@ -4,7 +4,7 @@ import { mockRedis } from './mock-redis.js'
 
 globalThis.redis = mockRedis()
 const { openPack, signIn, loadUser, personOf } = await import('../model/game.js')
-const { listCards, getBag, takePack, addCard, today } = await import('../model/store.js')
+const { listCards, getBag, takePack, addCard, today, saveUser } = await import('../model/store.js')
 const { PACKS, findPack, rollDailyPack, REGION_PACKS } = await import('../model/packs.js')
 const { PITY, CARD_EXP, levelOf, MAX_LEVEL } = await import('../model/level.js')
 const { generatePerson } = await import('../model/person.js')
@@ -92,11 +92,44 @@ console.log(`3000 包里名人 ${famousCards.length} 张：${famousCards.map(c =
 const { cleanName, nameSeed } = await import('../model/namesake.js')
 assert.equal(nameSeed(cleanName('张三')), nameSeed(cleanName(' 张 三 ')))
 
-// 签到一天一次
+// 签到一天一次，必得今日主题包
+const { themeOfDay, THEME_KEYS } = await import('../model/packs.js')
 const k1 = await signIn('s')
-assert.ok(PACKS[k1])
+assert.equal(k1[0], themeOfDay())
+assert.ok(k1.every(k => PACKS[k]))
 assert.equal(await signIn('s'), null)
 assert.equal((await loadUser('s')).sign, today())
+assert.equal((await loadUser('s')).signs, 1)
+
+// 主题包：开出来的人都符合主题，还原后也一样；至少稀有
+for (const k of THEME_KEYS) {
+  for (let i = 0; i < 15; i++) {
+    const r = await openPack('theme', k)
+    assert.ok(r.rarity >= 1, `${k} 出了普通`)
+    assert.ok(PACKS[k].filter(r.person), `${PACKS[k].name} 出了 ${r.person.era} ${r.person.place} ${r.person.year}`)
+  }
+}
+for (const c of await listCards('theme')) {
+  if (PACKS[c.pack]?.filter) assert.ok(PACKS[c.pack].filter(personOf(c)), '主题卡还原后不符合主题')
+}
+// 主题包里的名人也符合主题
+for (let i = 0; i < 30; i++) {
+  const r = await openPack('themeFamous', 'tang')
+  if (r.person.famous) assert.equal(r.person.era, '唐')
+}
+
+// 连续开包：昨天开过算连续，隔天断开
+await openPack('streak', 'base')
+assert.equal((await loadUser('streak')).streak, 1)
+const su = await loadUser('streak')
+await saveUser('streak', { ...su, last: today(-1), streak: 4, best: 4 })
+await openPack('streak', 'base')
+assert.equal((await loadUser('streak')).streak, 5)
+await saveUser('streak', { ...(await loadUser('streak')), last: today(-2) })
+await openPack('streak', 'base')
+const su2 = await loadUser('streak')
+assert.equal(su2.streak, 1)
+assert.equal(su2.best, 5)
 
 // 老玩家：有卡没有用户数据时按卡补经验，不补发等级奖励
 await addCard('old', 1, 4, 'base')

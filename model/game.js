@@ -2,14 +2,25 @@
 import { generatePerson, rollRarity } from './person.js'
 import { RARITIES } from './data.js'
 import { newId } from './rng.js'
-import { PACKS, levelRewards, rollSignPack, packListText } from './packs.js'
+import { PACKS, levelRewards, rollSignPacks, packListText } from './packs.js'
 import { CARD_EXP, PITY, FAMOUS_SHARE, FAMOUS_PACK_UR, levelOf, levelWeights } from './level.js'
 import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
   today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved, getBag,
-  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, mergeDaily
+  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, mergeDaily, listFav
 } from './store.js'
+
+// 主题包：换编号重新生成，直到符合主题（存下来的编号以后还原出的还是这个人）
+function pickId (rarity, pack) {
+  const start = newId()
+  if (!pack.filter) return start
+  for (let k = 0; k < 5000; k++) {
+    const id = (start + k) % 2 ** 48
+    if (pack.filter(generatePerson(id, rarity, { regions: pack.regions }))) return id
+  }
+  return start
+}
 
 // 卡片记录 -> 人
 // no 是玩家看到的卡片序号
@@ -24,7 +35,7 @@ export async function loadUser (uid) {
     // 等级上线前就有卡的人：按已有卡片补经验，不补发等级奖励
     const cards = await listCards(uid)
     const exp = cards.reduce((sum, c) => sum + CARD_EXP[c.rarity], 0)
-    user = { exp, draws: cards.length, lv: levelOf(exp).lv, p2: 0, p3: 0, p4: 0, sign: '' }
+    user = { exp, draws: cards.length, lv: levelOf(exp).lv, p2: 0, p3: 0, p4: 0, sign: '', last: '', streak: 0, best: 0, night: 0, early: 0, signs: 0 }
     await saveUser(uid, user)
   }
   return user
@@ -47,15 +58,26 @@ export async function openPack (uid, kind) {
     const weights = levelWeights(levelOf(user.exp).lv).map((w, i) => i < min ? 0 : w)
     rarity = rollRarity(Math.random, weights)
   }
-  // 名人：名人包必出，普通包抽到传说、神话时有一定几率
+  // 名人：名人包必出，普通包抽到传说、神话时有一定几率；主题包只出符合主题的名人
   const share = pack.famous ? 1 : FAMOUS_SHARE[rarity] || 0
-  const famous = share && Math.random() < share ? pickFamous(Math.random, famousPool(rarity, pack.regions)) : null
-  const id = newId()
+  let pool = famousPool(rarity, pack.regions)
+  if (pack.filter) pool = pool.filter(f => pack.filter(famousPerson(f.key, 1)))
+  const famous = share && Math.random() < share ? pickFamous(Math.random, pool) : null
+  const id = famous ? newId() : pickId(rarity, pack)
   const seq = await addCard(uid, id, rarity, kind, famous?.key)
 
   for (const t of [2, 3, 4]) user[`p${t}`] = rarity >= t ? 0 : counts[t]
   user.exp += CARD_EXP[rarity]
   user.draws++
+  // 连续开包天数、半夜（0~5 点）和清晨（5~7 点）开包次数
+  if (user.last !== today()) {
+    user.streak = user.last === today(-1) ? user.streak + 1 : 1
+    user.last = today()
+    user.best = Math.max(user.best, user.streak)
+  }
+  const hour = new Date().getHours()
+  if (hour < 5) user.night++
+  else if (hour < 7) user.early++
 
   const notes = []
   if (famous) notes.push(`抽到了历史名人【${famous.name}】！`)
@@ -102,19 +124,22 @@ export async function checkAchievements (uid, user) {
 }
 
 export async function achievementState (uid, user) {
-  const people = (await listCards(uid)).map(personOf)
-  return { stats: collectStats(people, user.draws), achieved: await getAchieved(uid) }
+  const cards = await listCards(uid)
+  const people = cards.map(personOf)
+  const favs = await listFav(uid)
+  return { stats: collectStats(people, user, { cards, favs: favs.size }), achieved: await getAchieved(uid) }
 }
 
-// 签到：今天签过返回 null，否则返回送的卡包
+// 签到：今天签过返回 null，否则返回送的卡包列表
 export async function signIn (uid) {
   const user = await loadUser(uid)
   if (user.sign === today()) return null
   user.sign = today()
-  const kind = rollSignPack()
+  user.signs++
+  const packs = rollSignPacks()
   await saveUser(uid, user)
-  await addPacks(uid, [kind])
-  return kind
+  await addPacks(uid, packs)
+  return packs
 }
 
 // QQBot 用户绑定 QQ 后，QQBot-Plugin 会把 e.user_id 换成 QQ 号，openid 放在 e._raw_user_id。
@@ -139,7 +164,13 @@ export async function mergeOpenid (e) {
     p2: Math.min(from.p2, to.p2),
     p3: Math.min(from.p3, to.p3),
     p4: Math.min(from.p4, to.p4),
-    sign: [from.sign, to.sign].sort().pop()
+    sign: [from.sign, to.sign].sort().pop(),
+    // 连续天数取最近开过包的那边，次数类相加
+    ...(from.last > to.last ? { last: from.last, streak: from.streak } : { last: to.last, streak: to.streak }),
+    best: Math.max(from.best, to.best),
+    night: from.night + to.night,
+    early: from.early + to.early,
+    signs: from.signs + to.signs
   })
   const bag = await getBag(openid)
   await addPacks(uin, Object.entries(bag).flatMap(([k, c]) => Array(c).fill(k)))

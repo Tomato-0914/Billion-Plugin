@@ -92,7 +92,8 @@ export function rowView (p) {
     famous: !!p.famous,
     // 名人的能力是按评级写的，没有具体排名
     rank: p.rarity > 0 && !p.famous ? `第 ${rankText(best.p)} 名` : '',
-    id: p.no ?? p.id
+    id: p.no ?? p.id,
+    portrait: portraitSvg(p, 40)
   }
 }
 

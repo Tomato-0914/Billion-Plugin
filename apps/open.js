@@ -1,5 +1,5 @@
 import { yearText } from '../model/person.js'
-import { RARITIES } from '../model/data.js'
+import { RARITIES, REGIONS } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
 import { useDaily, dailyUsed, findCard, listCards, getBag, takePack, getUser, today, listFav, addFav, delFav } from '../model/store.js'
@@ -39,6 +39,19 @@ export const bagHint = bag => {
   return `卡包里还有：${packListText(list)}\n发送 #开${PACKS[kinds[0]].name} 打开`
 }
 
+// 卡册筛选：稀有度、名人、性别、地区、所在地、朝代或时代
+function albumFilter (text) {
+  if (!text) return { label: '', test: () => true }
+  const lower = text.toLowerCase()
+  const ri = RARITIES.findIndex(t => t.name === text || t.key.toLowerCase() === lower)
+  if (ri >= 0) return { label: RARITIES[ri].name, test: p => p.rarity === ri }
+  if (text === '名人') return { label: '名人', test: p => !!p.famous }
+  if (text === '男' || text === '女') return { label: text, test: p => p.sex === text }
+  if (Object.values(REGIONS).includes(text)) return { label: text, test: p => p.region === text }
+  // 所在地（日本、埃及）或朝代时代（唐、文艺复兴、江户时代）
+  return { label: text, test: p => p.place === text || p.era === text || p.era.replace(/时代|时期$/, '') === text }
+}
+
 // 多包的提示合成几行：变身、名人、保底、升级、成就
 function batchNotes (results) {
   const lines = []
@@ -68,7 +81,8 @@ export class BillionOpen extends plugin {
         { reg: '^#?开包$', fnc: 'open' },
         { reg: `^#?开(包\\s*)?((${PACK_NAMES})包?)?\\s*([x×*]\\s*)?\\d*\\s*[包个]?$`, fnc: 'open' },
         { reg: ALL_REG.source, fnc: 'open' },
-        { reg: '^#?(我的)?卡册\\s*\\d*$', fnc: 'album' },
+        // #卡册 / #卡册2 / #卡册 传说 / #卡册 名人2 …（排行另有指令）
+        { reg: '^#?(我的)?卡册(?!排行)\\s*[^\\d\\s]*\\s*\\d*$', fnc: 'album' },
         { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' },
         // “#收藏 编号”收藏一张卡；收藏夹必须带“夹”字（#收藏夹2 是第 2 页），或者 #我的收藏
         { reg: '^#?(取消)?收藏\\s*\\d+$', fnc: 'fav' },
@@ -203,18 +217,20 @@ export class BillionOpen extends plugin {
 
   async album () {
     await this.prepare()
-    await this.showAlbum(false)
+    const rest = this.e.msg.replace(/^#?(我的)?卡册/, '').trim()
+    const page = Number(rest.match(/\d+$/)?.[0] || 1)
+    await this.showAlbum(false, rest.replace(/\d+$/, '').trim(), page)
     return true
   }
 
   async favAlbum () {
     await this.prepare()
-    await this.showAlbum(true)
+    await this.showAlbum(true, '', Number(this.e.msg.match(/\d+$/)?.[0] || 1))
     return true
   }
 
   // 卡册 / 收藏夹：稀有度高的在前，同稀有度按最强一项排，再按获得时间
-  async showAlbum (favOnly) {
+  async showAlbum (favOnly, filterText = '', page = 1) {
     const favs = await listFav(this.e.user_id)
     let cards = await listCards(this.e.user_id)
     if (favOnly) cards = cards.filter(c => favs.has(String(c.id)))
@@ -222,14 +238,20 @@ export class BillionOpen extends plugin {
       await this.reply(favOnly ? '收藏夹是空的，发送 #收藏 编号 收藏一张卡' : '卡册还是空的，发送 #开包 抽第一张吧')
       return
     }
-    const cmd = favOnly ? '#收藏夹' : '#卡册'
-    const people = cards.map(c => ({ ...c, p: personOf(c) }))
+    const filter = albumFilter(filterText)
+    const cmd = favOnly ? '#收藏夹' : filter.label ? `#卡册 ${filter.label}` : '#卡册'
+    const sorted = cards.map(c => ({ ...c, p: personOf(c) }))
+      .filter(c => filter.test(c.p))
       .sort((a, b) => b.rarity - a.rarity || a.p.attrs[a.p.best].p - b.p.attrs[b.p.best].p || b.time - a.time)
-      .map(c => c.p)
+    if (!sorted.length) {
+      await this.reply(`卡册里没有「${filter.label}」的卡\n可以按稀有度（传说）、名人、男/女、地区（欧洲）、所在地（日本）、朝代（唐）筛选`)
+      return
+    }
+    cards = sorted
+    const people = sorted.map(c => c.p)
     const pages = Math.ceil(people.length / PAGE_SIZE)
-    const page = Number(this.e.msg.match(/\d+/)?.[0] || 1)
     if (page < 1 || page > pages) {
-      await this.reply(`${favOnly ? '收藏夹' : '卡册'}只有 ${pages} 页`)
+      await this.reply(`${favOnly ? '收藏夹' : filter.label ? `「${filter.label}」` : '卡册'}只有 ${pages} 页`)
       return
     }
 
@@ -238,7 +260,7 @@ export class BillionOpen extends plugin {
     const newest = people.reduce((a, b) => b.year > a.year ? b : a)
     const owner = ownerName(this.e)
     const data = {
-      title: favOnly ? `${owner}的收藏夹` : `${owner}的卡册`,
+      title: favOnly ? `${owner}的收藏夹` : `${owner}的卡册${filter.label ? ' · ' + filter.label : ''}`,
       cmd,
       total: people.length,
       regions: new Set(people.map(p => p.place)).size,

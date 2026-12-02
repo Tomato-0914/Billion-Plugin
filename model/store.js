@@ -1,7 +1,8 @@
 // Redis 存储
 // Yz:billion:cards:{用户}         hash  种子 -> 稀有度|获得时间|卡包|名人（普通人为空）|序号
 // Yz:billion:seq:{用户}           该用户已用到的卡片序号（玩家看到、输入的是序号，种子只在内部生成人物用）
-// Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期
+// Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期、
+//                                       last 最近开包日期、streak/best 连续开包天数、night/early 半夜/清晨开包次数、signs 签到天数
 // Yz:billion:bag:{用户}           hash  卡包 -> 数量
 // Yz:billion:ach:{用户}           set   已达成的成就
 // Yz:billion:fav:{用户}           set   收藏的卡片编号
@@ -11,8 +12,9 @@
 // Yz:billion:merged:{openid}     QQBot 用户绑定 QQ 后，openid 下的数据已并入的 QQ 号（旧数据保留不删）
 const PREFIX = 'Yz:billion'
 
-export const today = () => {
-  const d = new Date()
+// offset：往前后推几天（-1 为昨天）
+export const today = (offset = 0) => {
+  const d = new Date(Date.now() + offset * 864e5)
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
 }
 
@@ -91,18 +93,18 @@ export async function findCard (uid, no) {
 }
 
 // ---- 用户 ----
-const USER_FIELDS = ['exp', 'draws', 'lv', 'p2', 'p3', 'p4']
+const USER_FIELDS = ['exp', 'draws', 'lv', 'p2', 'p3', 'p4', 'streak', 'best', 'night', 'early', 'signs']
 
 export async function getUser (uid) {
   const raw = await redis.hGetAll(`${PREFIX}:user:${uid}`)
   if (!raw || !Object.keys(raw).length) return null
-  const user = { sign: raw.sign || '' }
+  const user = { sign: raw.sign || '', last: raw.last || '' }
   for (const k of USER_FIELDS) user[k] = Number(raw[k]) || 0
   return user
 }
 
 export async function saveUser (uid, user) {
-  const data = { sign: user.sign || '' }
+  const data = { sign: user.sign || '', last: user.last || '' }
   for (const k of USER_FIELDS) data[k] = String(user[k] || 0)
   await redis.hSet(`${PREFIX}:user:${uid}`, data)
 }

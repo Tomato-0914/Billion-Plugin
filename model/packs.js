@@ -15,7 +15,36 @@ export const PACKS = {
   // 必出名人（传说或神话）
   famous: { name: '名人包', floor: 3, famous: true }
 }
+
+// 主题包：每天轮换一个。regions 决定生成范围，filter 决定收不收（不符合就换下一个编号再生成），至少稀有
+// key 和 regions、filter 存进卡片后就不能再改
+const THEMES = [
+  ['tang', '唐朝包', '只出唐朝的人', ['cn'], p => p.era === '唐'],
+  ['edo', '江户包', '只出江户时代的日本人', ['nea'], p => p.place === '日本' && p.era === '江户时代'],
+  ['song', '宋朝包', '只出北宋、南宋的人', ['cn'], p => p.era === '北宋' || p.era === '南宋'],
+  ['egypt', '古埃及包', '只出法老时代的埃及人', ['wa'], p => p.place === '埃及' && p.year < -30],
+  ['qinhan', '秦汉包', '只出秦朝和两汉的人', ['cn'], p => ['秦', '西汉', '新', '东汉'].includes(p.era)],
+  ['classic', '希腊罗马包', '只出古希腊、古罗马的人', ['eu'], p => ['希腊', '意大利'].includes(p.place) && p.year >= -800 && p.year < 476],
+  ['ming', '明朝包', '只出明朝的人', ['cn'], p => p.era === '明'],
+  ['viking', '维京包', '只出维京时代的北欧人', ['eu'], p => p.place === '北欧' && p.year >= 700 && p.year < 1100],
+  ['sanguo', '三国包', '只出三国时代的人', ['cn'], p => p.era === '三国'],
+  ['renaissance', '文艺复兴包', '只出 1400~1600 年的欧洲人', ['eu'], p => p.year >= 1400 && p.year < 1600],
+  ['mesoamerica', '美洲古国包', '只出阿兹特克、印加时代的人', ['am'], p => ['墨西哥', '秘鲁'].includes(p.place) && p.year >= 1200 && p.year < 1533],
+  ['prehistory', '史前包', '只出一万多年前的人', null, p => p.year < -10000],
+  ['modern', '近代包', '只出 1850 年以后出生的人', null, p => p.year >= 1850]
+]
+for (const [key, name, desc, regions, filter] of THEMES) {
+  PACKS[key] = { name, desc, regions, filter, floor: 1, theme: true }
+}
+export const THEME_KEYS = THEMES.map(t => t[0])
 export const PACK_KEYS = Object.keys(PACKS)
+
+// 今天（或往后 offset 天）的主题包，按本地日期轮换
+export function themeOfDay (offset = 0) {
+  const d = new Date()
+  const day = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5) + offset
+  return THEME_KEYS[((day % THEME_KEYS.length) + THEME_KEYS.length) % THEME_KEYS.length]
+}
 export const REGION_PACKS = ['cn', 'asia', 'europe', 'africa', 'americas', 'oceania']
 
 // “欧洲”“欧洲包” -> europe
@@ -31,17 +60,19 @@ export function rollDailyPack (r = Math.random) {
   const x = r()
   if (x < 0.01) return 'epic'
   if (x < 0.06) return 'rare'
-  if (x < 0.21) return regionPack(r)
+  if (x < 0.11) return themeOfDay()
+  if (x < 0.26) return regionPack(r)
   return 'base'
 }
 
-// 签到送的包
-export function rollSignPack (r = Math.random) {
-  const x = r()
-  if (x < 0.02) return 'famous'
-  if (x < 0.07) return 'epic'
-  if (x < 0.30) return 'rare'
-  return regionPack(r)
+// 签到送的包：必得今天的主题包，30% 几率再送一个特殊包
+export function rollSignPacks (r = Math.random) {
+  const list = [themeOfDay()]
+  if (r() < 0.3) {
+    const x = r()
+    list.push(x < 0.07 ? 'famous' : x < 0.25 ? 'epic' : x < 0.6 ? 'rare' : regionPack(r))
+  }
+  return list
 }
 
 // 升到 lv 级送的包：每级一个大洲包，逢 5 级加稀有包，逢 10 级加史诗包和名人包

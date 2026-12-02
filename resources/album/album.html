@@ -28,6 +28,7 @@
     <div class="list">
       {{each rows c}}
       <div class="row r-{{c.rarity}}">
+        <div class="pt">{{@ c.portrait}}</div>
         <span class="chip r-{{c.rarity}}">{{c.rarity}}</span>
         <div class="main">
           <div class="nm">{{c.name}}{{if c.fav}}<span class="star">★</span>{{/if}}{{if c.famous}}<span class="fame">名人</span>{{/if}}</div>
