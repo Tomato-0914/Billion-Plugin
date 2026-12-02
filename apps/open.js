@@ -8,7 +8,7 @@ import { cardView, rowView, miniView, livedText } from '../model/view.js'
 import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText } from '../model/packs.js'
 import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
-import { withButtons, afterOpenButtons, button } from '../model/buttons.js'
+import { withButtons, afterOpenButtons, button, imageWithText } from '../model/buttons.js'
 
 const PAGE_SIZE = 15
 // 一次最多开几包
@@ -157,7 +157,7 @@ export class BillionOpen extends plugin {
       pack: kind === 'base' ? '' : PACKS[kind].name
     }), this.e.user_id)
     const msg = img
-      ? (text ? [img, text] : img)
+      ? imageWithText(this.e, img, text)
       : `${cardText(person)}${text ? '\n—— ' + text.replace(/\n/g, '\n—— ') : ''}`
     await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
   }
@@ -174,7 +174,7 @@ export class BillionOpen extends plugin {
       cards: sorted.map(r => miniView(r.person, r.kind === 'base' ? '' : PACKS[r.kind].name))
     }, this.e.user_id)
     const msg = img
-      ? (text ? [img, text] : img)
+      ? imageWithText(this.e, img, text)
       : [
           `一共开了 ${results.length} 包：`,
           ...sorted.map(r => `【${r.person.rarityName}】${r.person.name} · ${r.person.era} · ${r.person.place} · ${r.person.job}　编号 ${r.person.id}`),

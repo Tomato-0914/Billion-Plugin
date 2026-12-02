@@ -4,6 +4,9 @@ export const isQQBot = e => e?.bot?.adapter?.id === 'QQBot'
 
 const B = (text, callback) => ({ text, callback })
 
+// 图片后面跟文字：QQBot 会合成一条图文消息，电脑版 QQ 把文字排在图片右边，前面加换行让它换到图片下面
+export const imageWithText = (e, img, text) => text ? [img, isQQBot(e) ? `\n${text}` : text] : img
+
 // msg 后面接上按钮，rows 为若干行，每行若干按钮
 export function withButtons (e, msg, ...rows) {
   const list = Array.isArray(msg) ? msg : [msg]
