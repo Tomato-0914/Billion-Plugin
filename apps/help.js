@@ -1,7 +1,7 @@
 import { getConfig } from '../model/config.js'
 import { render } from '../model/render.js'
 import { rarityList } from '../model/view.js'
-import { PITY, MAX_LEVEL } from '../model/level.js'
+import { tuning, MAX_LEVEL } from '../model/level.js'
 import { withButtons, button } from '../model/buttons.js'
 
 export class BillionHelp extends plugin {
@@ -61,9 +61,9 @@ export class BillionHelp extends plugin {
       rarities: rarityList(),
       grades: ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX'],
       maxLevel: MAX_LEVEL,
-      pity2: PITY[2],
-      pity3: PITY[3],
-      pity4: PITY[4]
+      pity2: tuning().pity[2],
+      pity3: tuning().pity[3],
+      pity4: tuning().pity[4]
     }, this.e.isMaster ? 'master' : 'help')
     if (img) {
       await this.reply(withButtons(this.e, img,
@@ -76,7 +76,7 @@ export class BillionHelp extends plugin {
       '【众生图鉴】从人类历史上出生过的一千多亿人里，随机抽出一个人',
       ...groups.flatMap(g => g.list.map(c => `${c.cmd}　${c.desc}`)),
       '稀有度：普通 / 稀有 / 史诗 / 传说 / 神话，等级越高越容易出稀有卡',
-      `保底：${PITY[2]} 包史诗，${PITY[3]} 包传说，${PITY[4]} 包神话`,
+      `保底：${tuning().pity[2]} 包史诗，${tuning().pity[3]} 包传说，${tuning().pity[4]} 包神话`,
       '能力评级：E D C B A S SS SSS EX'
     ].join('\n'))
     return true

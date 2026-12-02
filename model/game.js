@@ -3,7 +3,7 @@ import { generatePerson, rollRarity } from './person.js'
 import { RARITIES } from './data.js'
 import { newId } from './rng.js'
 import { PACKS, levelRewards, rollSignPacks, packListText } from './packs.js'
-import { CARD_EXP, PITY, FAMOUS_SHARE, FAMOUS_PACK_UR, levelOf, levelWeights } from './level.js'
+import { CARD_EXP, tuning, levelOf, levelWeights } from './level.js'
 import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
@@ -49,17 +49,18 @@ export async function openPack (uid, kind) {
 
   // 保底：本包算上之后连续没出过的包数
   const counts = { 2: user.p2 + 1, 3: user.p3 + 1, 4: user.p4 + 1 }
-  const pity = [4, 3, 2].find(t => counts[t] >= PITY[t]) || 0
+  const T = tuning()
+  const pity = [4, 3, 2].find(t => counts[t] >= T.pity[t]) || 0
   const min = Math.max(floor, pity)
   let rarity
   if (pack.famous) {
-    rarity = pity === 4 || Math.random() < FAMOUS_PACK_UR ? 4 : 3
+    rarity = pity === 4 || Math.random() < T.famousPackMyth ? 4 : 3
   } else {
     const weights = levelWeights(levelOf(user.exp).lv).map((w, i) => i < min ? 0 : w)
     rarity = rollRarity(Math.random, weights)
   }
   // 名人：名人包必出，普通包抽到传说、神话时有一定几率；主题包只出符合主题的名人
-  const share = pack.famous ? 1 : FAMOUS_SHARE[rarity] || 0
+  const share = pack.famous ? 1 : T.famousShare[rarity] || 0
   let pool = famousPool(rarity, pack.regions)
   if (pack.filter) pool = pool.filter(f => pack.filter(famousPerson(f.key, 1)))
   const famous = share && Math.random() < share ? pickFamous(Math.random, pool) : null
@@ -136,7 +137,7 @@ export async function signIn (uid) {
   if (user.sign === today()) return null
   user.sign = today()
   user.signs++
-  const packs = rollSignPacks()
+  const packs = rollSignPacks(Math.random, tuning().signExtra)
   await saveUser(uid, user)
   await addPacks(uid, packs)
   return packs

@@ -65,10 +65,10 @@ export function rollDailyPack (r = Math.random) {
   return 'base'
 }
 
-// 签到送的包：必得今天的主题包，30% 几率再送一个特殊包
-export function rollSignPacks (r = Math.random) {
+// 签到送的包：必得今天的主题包，有几率（默认 30%）再送一个特殊包
+export function rollSignPacks (r = Math.random, extraRate = 0.3) {
   const list = [themeOfDay()]
-  if (r() < 0.3) {
+  if (r() < extraRate) {
     const x = r()
     list.push(x < 0.07 ? 'famous' : x < 0.25 ? 'epic' : x < 0.6 ? 'rare' : regionPack(r))
   }

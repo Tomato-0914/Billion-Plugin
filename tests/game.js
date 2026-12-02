@@ -6,7 +6,8 @@ globalThis.redis = mockRedis()
 const { openPack, signIn, loadUser, personOf } = await import('../model/game.js')
 const { listCards, getBag, takePack, addCard, today, saveUser } = await import('../model/store.js')
 const { PACKS, findPack, rollDailyPack, REGION_PACKS } = await import('../model/packs.js')
-const { PITY, CARD_EXP, levelOf, MAX_LEVEL } = await import('../model/level.js')
+const { tuning, CARD_EXP, levelOf, MAX_LEVEL } = await import('../model/level.js')
+const PITY = tuning().pity
 const { generatePerson } = await import('../model/person.js')
 
 // 包名解析

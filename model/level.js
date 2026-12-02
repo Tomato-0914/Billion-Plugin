@@ -1,15 +1,27 @@
 import { RARITIES } from './data.js'
+import { getConfig } from './config.js'
 
 export const MAX_LEVEL = 50
 // 每张卡的经验
 export const CARD_EXP = [1, 3, 10, 40, 150]
-// 保底：连续这么多包没出过该稀有度（或更高）就必出，下标为稀有度
-export const PITY = { 2: 30, 3: 100, 4: 400 }
-
-// 普通开包抽到传说、神话时，是名人的几率
-export const FAMOUS_SHARE = { 3: 0.05, 4: 0.3 }
-// 名人包里出神话的几率（其余为传说）
-export const FAMOUS_PACK_UR = 0.2
+// 可在 config.yaml 调整的数值（每次调用时读取，改完不用重启）
+const num = (v, def, min = 0, max = Infinity) => Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : def
+export function tuning () {
+  const c = getConfig()
+  return {
+    // 保底：连续这么多包没出过该稀有度（或更高）就必出，下标为稀有度
+    pity: { 2: num(c.pity?.epic, 30, 1), 3: num(c.pity?.legend, 100, 1), 4: num(c.pity?.myth, 400, 1) },
+    // 普通开包抽到传说、神话时，是名人的几率
+    famousShare: { 3: num(c.famousRate?.legend, 0.05, 0, 1), 4: num(c.famousRate?.myth, 0.3, 0, 1) },
+    // 名人包里出神话的几率
+    famousPackMyth: num(c.famousPackMyth, 0.2, 0, 1),
+    signExtra: num(c.signExtraRate, 0.3, 0, 1),
+    maxBatch: Math.round(num(c.maxBatch, 10, 1, 30)),
+    funCooldown: num(c.funCooldown, 10, 0) * 1000
+  }
+}
+// 前世用固定的名人几率，不受配置影响（否则改了配置，同一个名字的前世会变）
+export const FAMOUS_SHARE_FIXED = { 3: 0.05, 4: 0.3 }
 
 // lv 升到 lv+1 需要的经验
 export const needExp = lv => 5 + 3 * (lv - 1)

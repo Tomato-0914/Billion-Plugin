@@ -48,10 +48,15 @@ git clone https://github.com/Tomato-0914/Billion-Plugin.git ./plugins/Billion-Pl
 
 ## 设置
 
-复制 `config/default.yaml` 为 `config/config.yaml` 后修改，改完即生效：
+复制 `config/default.yaml` 为 `config/config.yaml` 后修改，只写想改的项即可，改完即生效：
 
-- `dailyLimit`：每人每天包数
+- `dailyLimit`：每人每天每日包数
 - `masterNoLimit`：主人不限次数（调试用）
+- `pity`：保底包数（史诗 / 传说 / 神话）
+- `famousRate`：抽到传说、神话时是名人的几率；`famousPackMyth`：名人包出神话的几率
+- `signExtraRate`：签到额外送特殊包的几率
+- `maxBatch`：`#全部开包` 一次最多开几包
+- `funCooldown`：`#前世`、`#同名` 冷却秒数
 
 ## 说明
 

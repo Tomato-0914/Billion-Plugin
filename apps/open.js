@@ -8,22 +8,22 @@ import { cardView, rowView, miniView, livedText } from '../model/view.js'
 import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText } from '../model/packs.js'
 import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
+import { tuning } from '../model/level.js'
 import { withButtons, afterOpenButtons, button, imageWithText } from '../model/buttons.js'
 
 const PAGE_SIZE = 15
-// 一次最多开几包
-const MAX_BATCH = 10
 const PACK_NAMES = Object.values(PACKS).map(p => p.name.replace(/包$/, '')).join('|')
 const ALL_REG = /^#?(全部开包|开包全部|一键开包|开全部包?)$/
 
 // “#开包” “#开稀有包” “#开包 稀有包 x5” “#开包3” “#全部开包” -> { kind, count, all }
 function parseOpen (msg) {
-  if (ALL_REG.test(msg)) return { kind: null, count: MAX_BATCH, all: true }
+  const max = tuning().maxBatch
+  if (ALL_REG.test(msg)) return { kind: null, count: max, all: true }
   const m = msg.match(/^#?开(?:包\s*)?(.*?)\s*(?:[x×*]\s*)?(\d*)\s*[包个]?$/)
   if (!m) return null
   const kind = m[1] ? findPack(m[1]) : 'base'
   if (!kind) return null
-  const count = Math.min(MAX_BATCH, Math.max(1, Number(m[2]) || 1))
+  const count = Math.min(max, Math.max(1, Number(m[2]) || 1))
   return { kind, count, all: false }
 }
 
@@ -105,13 +105,13 @@ export class BillionOpen extends plugin {
     return true
   }
 
-  // 先排好要开的包：每日包（有几率变身）+ 卡包里的包，最多 MAX_BATCH 个
+  // 先排好要开的包：每日包（有几率变身）+ 卡包里的包，最多 maxBatch 个
   async openMany ({ kind, count, all }) {
     const uid = this.e.user_id
     const cfg = getConfig()
     const limit = Number(cfg.dailyLimit) || 3
     const free = cfg.masterNoLimit && this.e.isMaster
-    const want = all ? MAX_BATCH : count
+    const want = all ? tuning().maxBatch : count
     const plan = []
 
     if (all || kind === 'base') {

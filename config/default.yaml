@@ -1,5 +1,30 @@
-# 复制为 config.yaml 后修改，config.yaml 不会被更新覆盖
-# 每人每天可开的包数
+# 复制为 config.yaml 后修改，config.yaml 不会被更新覆盖；只写想改的项也可以
+# 改完即生效，不用重启
+
+# 每人每天可开的每日包数
 dailyLimit: 3
 # 主人不受每日次数限制（调试用）
 masterNoLimit: false
+
+# 保底：连续这么多包没出过该稀有度（或更高）就必出
+pity:
+  epic: 30      # 史诗
+  legend: 100   # 传说
+  myth: 400     # 神话
+
+# 普通开包抽到传说、神话时，是历史名人的几率（0~1）
+famousRate:
+  legend: 0.05
+  myth: 0.3
+
+# 名人包里出神话的几率（其余为传说）
+famousPackMyth: 0.2
+
+# 签到时除了今日主题包，再额外送一个特殊包的几率
+signExtraRate: 0.3
+
+# #全部开包 一次最多开几包
+maxBatch: 10
+
+# #前世、#同名 每人冷却秒数
+funCooldown: 10

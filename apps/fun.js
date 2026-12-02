@@ -4,12 +4,11 @@ import { makeRng, newId } from '../model/rng.js'
 import { cardText } from '../model/card.js'
 import { render } from '../model/render.js'
 import { cardView } from '../model/view.js'
-import { FAMOUS_SHARE } from '../model/level.js'
+import { FAMOUS_SHARE_FIXED, tuning } from '../model/level.js'
 import { famousPool, pickFamous, famousPerson } from '../model/famous.js'
 import { cleanName, nameSeed, namesakeOptions } from '../model/namesake.js'
 import { withButtons, button } from '../model/buttons.js'
 
-const COOLDOWN = 10 * 1000
 const lastUse = new Map()
 const BASE_WEIGHTS = RARITIES.map(t => t.weight)
 
@@ -23,7 +22,7 @@ function pastLife (name) {
     const id = (seed + k) % 2 ** 48
     const r = makeRng(id * 5 + 2)
     const rarity = rollRarity(r, BASE_WEIGHTS)
-    const share = FAMOUS_SHARE[rarity] || 0
+    const share = FAMOUS_SHARE_FIXED[rarity] || 0
     const famous = share && r() < share ? pickFamous(r, famousPool(rarity)) : null
     person = famous ? famousPerson(famous.key, id) : generatePerson(id, rarity)
     if (person.life >= ADULT) break
@@ -80,7 +79,7 @@ export class BillionFun extends plugin {
       return true
     }
     const key = `${this.e.user_id}:${label}`
-    const wait = (lastUse.get(key) || 0) + COOLDOWN - Date.now()
+    const wait = (lastUse.get(key) || 0) + tuning().funCooldown - Date.now()
     if (wait > 0) {
       await this.reply(`慢一点，${Math.ceil(wait / 1000)} 秒后再试`)
       return true

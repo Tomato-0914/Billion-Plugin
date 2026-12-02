@@ -3,7 +3,7 @@ import { getConfig } from '../model/config.js'
 import { getBag, dailyUsed, today } from '../model/store.js'
 import { render } from '../model/render.js'
 import { PACKS, PACK_KEYS, packListText, themeOfDay } from '../model/packs.js'
-import { PITY, MAX_LEVEL, levelOf, levelWeights, weightRates } from '../model/level.js'
+import { tuning, MAX_LEVEL, levelOf, levelWeights, weightRates } from '../model/level.js'
 import { ACHIEVEMENTS } from '../model/achieve.js'
 import { loadUser, signIn, achievementState, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
@@ -61,8 +61,8 @@ export class BillionBag extends plugin {
         key: RARITIES[t].key,
         name: RARITIES[t].name,
         cur: user[`p${t}`],
-        goal: PITY[t],
-        pct: pct(user[`p${t}`], PITY[t])
+        goal: tuning().pity[t],
+        pct: pct(user[`p${t}`], tuning().pity[t])
       })),
       packs: PACK_KEYS.filter(k => bag[k]).map(k => ({ key: k, name: PACKS[k].name, n: bag[k] })),
       packTotal: Object.values(bag).reduce((a, b) => a + b, 0)
