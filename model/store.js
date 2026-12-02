@@ -1,5 +1,5 @@
 // Redis 存储
-// Yz:billion:cards:{用户}         hash  种子 -> 稀有度|获得时间|卡包|名人（普通人为空）|序号
+// Yz:billion:cards:{用户}         hash  种子 -> 稀有度|获得时间|卡包|名人（普通人为空）|序号|赠送人（别人送的卡）
 // Yz:billion:seq:{用户}           该用户已用到的卡片序号（玩家看到、输入的是序号，种子只在内部生成人物用）
 // Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期、
 //                                       last 最近开包日期、streak/best 连续开包天数、night/early 半夜/清晨开包次数、signs 签到天数、
@@ -10,6 +10,8 @@
 // Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
 // Yz:billion:names               hash  用户 -> 最近一次的昵称
 // Yz:billion:reveal:{用户}        一包多张时还没看完的卡（JSON，6 小时过期）
+// Yz:billion:gift:{口令}          待领取的赠送（JSON，24 小时过期）；giftby:{用户} 该用户待领取的口令
+// Yz:billion:giftsend|giftrecv:{用户}:{周}  本周已送出、已收下（8 天过期）
 // Yz:billion:merged:{openid}     QQBot 用户绑定 QQ 后，openid 下的数据已并入的 QQ 号（旧数据保留不删）
 const PREFIX = 'Yz:billion'
 
@@ -32,11 +34,12 @@ export function periodKey (per) {
 const cardsKey = uid => `${PREFIX}:cards:${uid}`
 const seqKey = uid => `${PREFIX}:seq:${uid}`
 
-const formatCard = c => [c.rarity, c.time, c.pack || 'base', c.famous || '', c.seq || ''].join('|')
+const cleanFrom = name => String(name || '').replace(/[|\n]/g, '').slice(0, 16)
+const formatCard = c => [c.rarity, c.time, c.pack || 'base', c.famous || '', c.seq || '', cleanFrom(c.from)].join('|').replace(/\|$/, '')
 
 const parseCard = v => {
-  const [rarity, time, pack, famous, seq] = v.split('|')
-  return { rarity: Number(rarity), time: Number(time), pack: pack || 'base', famous: famous || '', seq: Number(seq) || 0 }
+  const [rarity, time, pack, famous, seq, from] = v.split('|')
+  return { rarity: Number(rarity), time: Number(time), pack: pack || 'base', famous: famous || '', seq: Number(seq) || 0, from: from || '' }
 }
 
 // 序号上线前的卡按获得时间补上序号（每人只做一次）
@@ -73,6 +76,20 @@ export async function listCards (uid) {
   await ensureSeq(uid)
   const all = await redis.hGetAll(cardsKey(uid))
   return Object.entries(all || {}).map(([id, v]) => ({ id: Number(id), ...parseCard(v) }))
+}
+
+// 送出：从卡册和收藏里拿掉
+export async function removeCard (uid, id) {
+  await redis.hDel(cardsKey(uid), String(id))
+  await redis.sRem(`${PREFIX}:fav:${uid}`, String(id))
+}
+
+// 收下别人送的卡：接着自己的序号编号，记下赠送人，返回新序号
+export async function receiveCard (uid, id, card, from) {
+  await ensureSeq(uid)
+  const seq = await redis.incr(seqKey(uid))
+  await redis.hSet(cardsKey(uid), String(id), formatCard({ ...card, time: Date.now(), seq, from }))
+  return seq
 }
 
 // 玩家输入的编号：短的是序号，长的是旧版的种子编号（兼容以前记下的编号）

@@ -10,7 +10,7 @@ export function mockRedis () {
       kv.set(k, v)
       return 'OK'
     },
-    async del (k) { kv.delete(k) },
+    async del (k) { return kv.delete(k) ? 1 : 0 },
     async incr (k) { const v = Number(kv.get(k) || 0) + 1; kv.set(k, v); return v },
     async decr (k) { const v = Number(kv.get(k) || 0) - 1; kv.set(k, v); return v },
     async expire () {},
@@ -21,6 +21,7 @@ export function mockRedis () {
     },
     async hGet (k, f) { return kv.get(k)?.[f] ?? null },
     async hGetAll (k) { return { ...(kv.get(k) || {}) } },
+    async hDel (k, f) { const h = kv.get(k); if (!h || !(f in h)) return 0; delete h[f]; return 1 },
     async hIncrBy (k, f, n) { const h = hash(k); h[f] = String(Number(h[f] || 0) + n); return Number(h[f]) },
     async sMembers (k) { return [...(kv.get(k) || [])] },
     async sAdd (k, list) { if (!kv.has(k)) kv.set(k, new Set()); for (const x of [].concat(list)) kv.get(k).add(x) },

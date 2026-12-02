@@ -217,6 +217,47 @@ const r4 = await openPack('legacy', 'base')
 assert.equal(r4.seq, 4)
 assert.equal(r4.person.no, 4)
 
+// 送卡
+const G = await import('../model/gift.js')
+const { findCard: fc, addFav: af } = await import('../model/store.js')
+for (let i = 0; i < 3; i++) await openPack('giver', 'base')
+for (let i = 0; i < 2; i++) await openPack('taker', 'base')
+const g1 = await G.createGift('giver', '2', '小明')
+assert.ok(g1.code && g1.code.length === 6)
+assert.match((await G.createGift('giver', '3', '小明')).error, /等人领/)
+assert.match((await G.claimGift('giver', g1.code)).error, /自己/)
+const got1 = await G.claimGift('taker', g1.code.toLowerCase())
+assert.equal(got1.seq, 3, '收到的卡应接着收卡人的编号')
+assert.equal(got1.fromName, '小明')
+assert.equal(await fc('giver', '2'), null, '送出去的卡还在')
+const recvCard = await fc('taker', '3')
+assert.equal(recvCard.from, '小明')
+assert.equal(recvCard.id, g1.card.id)
+assert.match((await G.claimGift('taker', g1.code)).error, /口令不对/)
+// 每周各一次
+assert.match((await G.createGift('giver', '3', '小明')).error, /这周已经送出/)
+await openPack('giver2', 'base')
+const g2 = await G.createGift('giver2', '1', '小红')
+assert.match((await G.claimGift('taker', g2.code)).error, /这周已经收过/)
+// 撤回
+assert.equal((await G.cancelGift('giver2')).code, g2.code)
+assert.equal(await G.cancelGift('giver2'), null)
+assert.match((await G.claimGift('taker2', g2.code)).error, /口令不对/)
+// 收藏中的卡不能送
+await af('giver2', (await fc('giver2', '1')).id)
+assert.match((await G.createGift('giver2', '1', '小红')).error, /收藏/)
+// 两个人同时领，只有一个能拿到
+await openPack('giver3', 'base')
+const g3 = await G.createGift('giver3', '1', '小刚')
+const both = await Promise.all([G.claimGift('r1', g3.code), G.claimGift('r2', g3.code)])
+assert.equal(both.filter(r => !r.error).length, 1)
+// 直接送（SnowLuma @）
+await openPack('giver4', 'base')
+assert.match((await G.giveDirect('giver4', '阿强', 'giver4', '1')).error, /自己/)
+const d1 = await G.giveDirect('giver4', '阿强', 'r9', '1')
+assert.equal(d1.seq, 1)
+assert.equal((await fc('r9', '1')).from, '阿强')
+
 // QQBot 绑定 QQ 后合并 openid 下的数据
 globalThis.logger = { mark () {}, error: console.error }
 const { prepare } = await import('../model/game.js')

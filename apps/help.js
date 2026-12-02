@@ -40,6 +40,14 @@ export class BillionHelp extends plugin {
         { cmd: '#开包排行', desc: '本群收藏排行' }
       ]
     }, {
+      title: '送卡（每人每周收发各 1 张）',
+      list: [
+        { cmd: '#送卡 编号', desc: '生成口令发给对方' },
+        { cmd: '#收卡 口令', desc: '领取别人送的卡' },
+        { cmd: '#取消送卡', desc: '撤回还没被领走的' },
+        { cmd: '#送卡记录', desc: '本周还能不能送、收' }
+      ]
+    }, {
       title: '娱乐（不进卡册）',
       list: [
         { cmd: '#前世 名字', desc: '同一个名字永远是同一个前世' },

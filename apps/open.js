@@ -384,7 +384,7 @@ export class BillionOpen extends plugin {
     const img = await render('card', cardView(p, {
       owner: ownerName(this.e),
       time: card.time,
-      pack: card.pack === 'base' ? '' : PACKS[card.pack]?.name,
+      pack: card.from ? `${card.from} 赠送` : card.pack === 'base' ? '' : PACKS[card.pack]?.name,
       talentLimit: 6,
       fav
     }), this.e.user_id)
