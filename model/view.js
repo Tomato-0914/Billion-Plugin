@@ -42,7 +42,7 @@ export const livedText = p => {
 // 一张卡的渲染数据
 // talentLimit：最多显示几个天赋，多出来的显示 +N
 // banner：卡片上方的标题（前世、同名用）；showId：是否显示编号（不进卡册的卡不显示）
-export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4, banner = '', showId = true } = {}) {
+export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4, banner = '', showId = true, fav = false } = {}) {
   const talents = talentsOf(p)
   return {
     rarity: p.rarityKey,
@@ -69,6 +69,7 @@ export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4,
     line: p.line,
     id: showId ? p.id : '',
     famous: !!p.famous,
+    fav,
     banner,
     pack,
     owner,

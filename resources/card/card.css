@@ -90,3 +90,4 @@
   display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 700;
   color: #ffe3a3; background: rgba(245, 165, 36, .16); border: 1px solid rgba(245, 165, 36, .55);
 }
+.name .star { margin-left: 8px; font-size: 24px; color: #f5c060; -webkit-text-fill-color: #f5c060; vertical-align: 4px; }

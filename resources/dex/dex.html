@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}common.css">
+  <link rel="stylesheet" href="{{pluResPath}}dex/dex.css">
+</head>
+<body>
+<div id="container">
+  <div class="panel">
+    <div class="top">
+      <h1>名人图鉴<small>{{page}}</small></h1>
+      <div class="n">{{got}}<small> / {{total}}</small></div>
+    </div>
+    <div class="bar"><i style="width: {{pct}}%"></i></div>
+    <div class="sub">全部名人已收集 {{all}} / {{allTotal}} · 发送 #名人图鉴 {{other}} 查看另一页</div>
+    <div class="grid">
+      {{each cells c}}
+      <div class="cell r-{{c.key}}{{if c.got}} got{{/if}}">
+        <span class="k">{{c.key}}</span>
+        <b>{{c.name}}</b>
+        <span>{{if c.n > 1}}<em>×{{c.n}}</em>{{/if}}{{c.hint}}</span>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+  <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
+</div>
+</body>
+</html>

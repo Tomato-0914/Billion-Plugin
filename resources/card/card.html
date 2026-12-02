@@ -13,7 +13,7 @@
       <div class="seal">{{seal}}</div>
       <div class="title">
         <span class="chip">{{rarityName}} {{rarity}}</span>{{if famous}}<span class="fame">历史名人</span>{{/if}}
-        <div class="name">{{name}}</div>
+        <div class="name">{{name}}{{if fav}}<span class="star">★</span>{{/if}}</div>
         <div class="meta">{{each meta m}}<span>{{m}}</span>{{/each}}</div>
       </div>
     </div>

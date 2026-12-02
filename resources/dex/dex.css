@@ -1,0 +1,21 @@
+.panel { border-radius: 18px; padding: 20px; background: linear-gradient(160deg, #1d2029, #171920); border: 1px solid #2c303b; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; }
+.top h1 { font-size: 26px; font-weight: 800; }
+.top h1 small { font-size: 15px; color: #8d8b85; font-weight: 400; margin-left: 6px; }
+.top .n { font-size: 34px; font-weight: 800; color: #f5a524; line-height: 1; }
+.top .n small { font-size: 15px; color: #8d8b85; font-weight: 400; }
+.bar { height: 6px; margin: 12px 0 4px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, #d0731a, #f5c060); }
+.sub { font-size: 12px; color: #8d8b85; margin-bottom: 14px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cell { padding: 7px 8px; border-radius: 8px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .05); border-top: 2px solid rgba(255, 255, 255, .08); }
+.cell b { display: block; font-size: 14px; color: #5d6270; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell span { display: block; font-size: 10px; color: #5d6270; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell.got { background: linear-gradient(160deg, var(--glow), rgba(255, 255, 255, .03)); border-color: rgba(255, 255, 255, .08); border-top-color: var(--c); }
+.cell.got b { color: #f0ede6; }
+.cell.got span { color: #a9a7a0; }
+.cell.got.r-UR { border-top-color: #ff5d6c; }
+.cell em { float: right; font-style: normal; font-size: 10px; color: #f5c060; margin-top: 2px; }
+.cell .k { float: right; font-size: 9px; font-weight: 700; color: var(--c); opacity: .55; margin-top: 3px; }
+.cell.got .k { opacity: 1; }
+.r-UR.cell .k { color: #ff7a85; }

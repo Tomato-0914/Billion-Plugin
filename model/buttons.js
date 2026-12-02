@@ -17,11 +17,13 @@ export function withButtons (e, msg, ...rows) {
 
 // 开包后的按钮：今天还有每日包就“再开一包”，否则开卡包里的包或签到
 // bagNames：卡包里还有的包名，如 ['稀有包', '欧洲包']
-export function afterOpenButtons ({ dailyLeft, bagNames = [], signed }) {
+// favId：单开时给这张卡一个“收藏”按钮
+export function afterOpenButtons ({ dailyLeft, bagNames = [], signed, favId = null }) {
   const first = []
   if (dailyLeft > 0) first.push(B('再开一包', '#开包'), dailyLeft > 1 || bagNames.length ? B('全部开完', '#全部开包') : null)
   else if (bagNames.length) first.push(B(`开${bagNames[0]}`, `#开${bagNames[0]}`), B('全部开完', '#全部开包'))
   else if (!signed) first.push(B('签到领包', '#开包签到'))
+  if (favId) first.push(B('收藏', `#收藏 ${favId}`))
   return [first.filter(Boolean), [B('卡册', '#卡册'), B('卡包', '#卡包'), B('成就', '#开包成就')]]
 }
 

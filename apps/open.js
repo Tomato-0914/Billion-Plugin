@@ -2,7 +2,7 @@ import { yearText } from '../model/person.js'
 import { RARITIES } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, dailyUsed, getCard, listCards, getBag, takePack, getUser, today } from '../model/store.js'
+import { useDaily, dailyUsed, getCard, listCards, getBag, takePack, getUser, today, listFav, addFav, delFav } from '../model/store.js'
 import { render } from '../model/render.js'
 import { cardView, rowView, miniView, livedText } from '../model/view.js'
 import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText } from '../model/packs.js'
@@ -39,6 +39,24 @@ export const bagHint = bag => {
   return `卡包里还有：${packListText(list)}\n发送 #开${PACKS[kinds[0]].name} 打开`
 }
 
+// 多包的提示合成几行：变身、名人、保底、升级、成就
+function batchNotes (results) {
+  const lines = []
+  const changed = results.filter(r => r.tip).map(r => PACKS[r.kind].name)
+  if (changed.length) lines.push(`每日包变身：${changed.join('、')}`)
+  const famous = results.filter(r => r.famous).map(r => r.famous)
+  if (famous.length) lines.push(`抽到历史名人：${famous.join('、')}！`)
+  const pity = results.filter(r => r.pity).map(r => r.pity)
+  if (pity.length) lines.push(`触发保底：${pity.join('、')}`)
+  const level = Math.max(0, ...results.map(r => r.level))
+  if (level) lines.push(`升到 Lv${level}！获得 ${packListText(results.flatMap(r => r.levelPacks))}`)
+  const achieved = results.flatMap(r => r.achieved)
+  if (achieved.length) {
+    lines.push(`达成成就：${achieved.map(a => a.name).join('、')}，获得 ${packListText(achieved.flatMap(a => a.reward))}`)
+  }
+  return lines
+}
+
 export class BillionOpen extends plugin {
   constructor () {
     super({
@@ -51,7 +69,10 @@ export class BillionOpen extends plugin {
         { reg: `^#?开(包\\s*)?((${PACK_NAMES})包?)?\\s*([x×*]\\s*)?\\d*\\s*[包个]?$`, fnc: 'open' },
         { reg: ALL_REG.source, fnc: 'open' },
         { reg: '^#?(我的)?卡册\\s*\\d*$', fnc: 'album' },
-        { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' }
+        { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' },
+        // 编号至少 6 位，页码最多 3 位，所以“#收藏 编号”和“#收藏夹2”不会混
+        { reg: '^#?(取消)?收藏\\s*\\d{6,}$', fnc: 'fav' },
+        { reg: '^#?(我的)?收藏夹?\\s*\\d{0,3}$', fnc: 'favAlbum' }
       ]
     })
   }
@@ -109,12 +130,8 @@ export class BillionOpen extends plugin {
       : `一口气开 ${plan.length} 包中…`)
 
     const results = []
-    const notes = []
-    for (const p of plan) {
-      const r = await openPack(uid, p.kind)
-      results.push({ ...r, tip: p.tip })
-      notes.push(...r.notes)
-    }
+    for (const p of plan) results.push({ ...await openPack(uid, p.kind), tip: p.tip })
+    const notes = results.length === 1 ? results[0].notes : batchNotes(results)
 
     // 底部提示：每日包还剩几包、卡包还剩什么
     const bag = await getBag(uid)
@@ -136,7 +153,7 @@ export class BillionOpen extends plugin {
   }
 
   // 开完后的按钮（只在 QQBot 上显示）
-  async nextButtons () {
+  async nextButtons (favId = null) {
     const uid = this.e.user_id
     const cfg = getConfig()
     const limit = Number(cfg.dailyLimit) || 3
@@ -145,11 +162,12 @@ export class BillionOpen extends plugin {
     return afterOpenButtons({
       dailyLeft: free ? 1 : limit - await dailyUsed(uid),
       bagNames: PACK_KEYS.filter(k => bag[k]).map(k => PACKS[k].name),
-      signed: (await getUser(uid))?.sign === today()
+      signed: (await getUser(uid))?.sign === today(),
+      favId
     })
   }
 
-  async sendCard ({ person, kind }, lines) {
+  async sendCard ({ person, kind, id }, lines) {
     const text = lines.filter(Boolean).join('\n')
     const img = await render('card', cardView(person, {
       owner: ownerName(this.e),
@@ -159,7 +177,7 @@ export class BillionOpen extends plugin {
     const msg = img
       ? imageWithText(this.e, img, text)
       : `${cardText(person)}${text ? '\n—— ' + text.replace(/\n/g, '\n—— ') : ''}`
-    await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
+    await this.reply(withButtons(this.e, msg, ...await this.nextButtons(id)))
   }
 
   // 多包拼成一张图，稀有度高的在前
@@ -185,27 +203,43 @@ export class BillionOpen extends plugin {
 
   async album () {
     await this.prepare()
-    const cards = await listCards(this.e.user_id)
+    await this.showAlbum(false)
+    return true
+  }
+
+  async favAlbum () {
+    await this.prepare()
+    await this.showAlbum(true)
+    return true
+  }
+
+  // 卡册 / 收藏夹：稀有度高的在前，同稀有度按最强一项排，再按获得时间
+  async showAlbum (favOnly) {
+    const favs = await listFav(this.e.user_id)
+    let cards = await listCards(this.e.user_id)
+    if (favOnly) cards = cards.filter(c => favs.has(String(c.id)))
     if (!cards.length) {
-      await this.reply('卡册还是空的，发送 #开包 抽第一张吧')
-      return true
+      await this.reply(favOnly ? '收藏夹是空的，发送 #收藏 编号 收藏一张卡' : '卡册还是空的，发送 #开包 抽第一张吧')
+      return
     }
-    // 稀有度高的在前，同稀有度按最强一项排，再按获得时间
+    const cmd = favOnly ? '#收藏夹' : '#卡册'
     const people = cards.map(c => ({ ...c, p: personOf(c) }))
       .sort((a, b) => b.rarity - a.rarity || a.p.attrs[a.p.best].p - b.p.attrs[b.p.best].p || b.time - a.time)
       .map(c => c.p)
     const pages = Math.ceil(people.length / PAGE_SIZE)
     const page = Number(this.e.msg.match(/\d+/)?.[0] || 1)
     if (page < 1 || page > pages) {
-      await this.reply(`卡册只有 ${pages} 页`)
-      return true
+      await this.reply(`${favOnly ? '收藏夹' : '卡册'}只有 ${pages} 页`)
+      return
     }
 
     const oldest = people.reduce((a, b) => b.year < a.year ? b : a)
     const longest = people.reduce((a, b) => b.life > a.life ? b : a)
     const newest = people.reduce((a, b) => b.year > a.year ? b : a)
+    const owner = ownerName(this.e)
     const data = {
-      owner: ownerName(this.e),
+      title: favOnly ? `${owner}的收藏夹` : `${owner}的卡册`,
+      cmd,
       total: people.length,
       regions: new Set(people.map(p => p.place)).size,
       famous: new Set(people.filter(p => p.famous).map(p => p.famous)).size,
@@ -216,24 +250,59 @@ export class BillionOpen extends plugin {
         { label: '最长寿的人', name: longest.name, note: `享年 ${livedText(longest)}` },
         { label: '最珍贵的卡', name: people[0].name, note: `${people[0].rarityName} · ${rowView(people[0]).best || '普通人'}` }
       ],
-      rows: people.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(rowView),
+      rows: people.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(p => ({ ...rowView(p), fav: favs.has(String(p.id)) })),
       page,
       pages
     }
-    await this.reply('正在翻开卡册…')
+    await this.reply(favOnly ? '正在翻开收藏夹…' : '正在翻开卡册…')
     const img = await render('album', data, this.e.user_id)
-    const buttons = [[page < pages ? button('下一页', `#卡册${page + 1}`) : null, button('开包', '#开包'), button('卡包', '#卡包')].filter(Boolean)]
+    const buttons = [[
+      page < pages ? button('下一页', `${cmd}${page + 1}`) : null,
+      favOnly ? button('卡册', '#卡册') : button('收藏夹', '#收藏夹'),
+      button('开包', '#开包'),
+      button('卡包', '#卡包')
+    ].filter(Boolean)]
     if (img) {
       await this.reply(withButtons(this.e, img, ...buttons))
-      return true
+      return
     }
     await this.reply([
-      `【卡册】共 ${cards.length} 张`,
+      `【${data.title}】共 ${cards.length} 张`,
       data.counts.map(c => `${c.name} ${c.n}`).join('　'),
-      `最珍贵：【${people[0].rarityName}】${people[0].name}`,
-      `编号 ${people[0].id}`,
+      ...data.rows.map(r => `${r.fav ? '★' : ''}【${r.rarityName}】${r.name}　编号 ${r.id}`),
+      pages > 1 ? `第 ${page}/${pages} 页，发送 ${cmd}${page + 1} 翻页` : '',
       '发送 #卡片 编号 查看详情'
-    ].join('\n'))
+    ].filter(Boolean).join('\n'))
+  }
+
+  // #收藏 编号 / #取消收藏 编号
+  async fav () {
+    await this.prepare()
+    const uid = this.e.user_id
+    const cancel = this.e.msg.includes('取消')
+    const id = Number(this.e.msg.match(/\d+/)[0])
+    const card = await getCard(uid, id)
+    if (!card) {
+      await this.reply('你的卡册里没有这张卡')
+      return true
+    }
+    const name = personOf({ id, ...card }).name
+    const favs = await listFav(uid)
+    if (cancel) {
+      if (!favs.has(String(id))) await this.reply(`【${name}】本来就不在收藏夹里`)
+      else {
+        await delFav(uid, id)
+        await this.reply(withButtons(this.e, `已取消收藏【${name}】`, [button('收藏夹', '#收藏夹'), button('卡册', '#卡册')]))
+      }
+      return true
+    }
+    if (favs.has(String(id))) {
+      await this.reply(`【${name}】已经在收藏夹里了`)
+      return true
+    }
+    await addFav(uid, id)
+    await this.reply(withButtons(this.e, `已收藏【${name}】，共收藏 ${favs.size + 1} 张\n发送 #收藏夹 查看`,
+      [button('收藏夹', '#收藏夹'), button('取消收藏', `#取消收藏 ${id}`)]))
     return true
   }
 
@@ -247,13 +316,19 @@ export class BillionOpen extends plugin {
     }
     await this.reply('正在取出卡片…')
     const p = personOf({ id, ...card })
+    const fav = (await listFav(this.e.user_id)).has(String(id))
     const img = await render('card', cardView(p, {
       owner: ownerName(this.e),
       time: card.time,
       pack: card.pack === 'base' ? '' : PACKS[card.pack]?.name,
-      talentLimit: 6
+      talentLimit: 6,
+      fav
     }), this.e.user_id)
-    await this.reply(withButtons(this.e, img || cardText(p), [button('卡册', '#卡册'), button('开包', '#开包')]))
+    await this.reply(withButtons(this.e, img || `${fav ? '★ ' : ''}${cardText(p)}`, [
+      fav ? button('取消收藏', `#取消收藏 ${id}`) : button('收藏', `#收藏 ${id}`),
+      button('卡册', '#卡册'),
+      button('开包', '#开包')
+    ]))
     return true
   }
 }

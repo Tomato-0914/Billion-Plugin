@@ -10,7 +10,7 @@
   <div class="album">
     <div class="top">
       <div>
-        <h1>{{owner}}的卡册</h1>
+        <h1>{{title}}</h1>
         <div class="sub">来自 {{regions}} 个地方 · 跨越 {{span}}{{if famous}} · 名人 {{famous}} 位{{/if}}</div>
       </div>
       <div class="total">{{total}}<small>张</small></div>
@@ -30,7 +30,7 @@
       <div class="row r-{{c.rarity}}">
         <span class="chip r-{{c.rarity}}">{{c.rarity}}</span>
         <div class="main">
-          <div class="nm">{{c.name}}{{if c.famous}}<span class="fame">名人</span>{{/if}}</div>
+          <div class="nm">{{c.name}}{{if c.fav}}<span class="star">★</span>{{/if}}{{if c.famous}}<span class="fame">名人</span>{{/if}}</div>
           <div class="mt">{{c.meta}}</div>
         </div>
         <div class="side">
@@ -40,7 +40,7 @@
       </div>
       {{/each}}
     </div>
-    <div class="pager">第 <b>{{page}}</b> / {{pages}} 页{{if page < pages}} · 发送 #卡册{{page + 1}} 翻页{{/if}} · #卡片 编号 看详情</div>
+    <div class="pager">第 <b>{{page}}</b> / {{pages}} 页{{if page < pages}} · 发送 {{cmd}}{{page + 1}} 翻页{{/if}} · #卡片 编号 看详情</div>
   </div>
   <div class="brand">众生图鉴 · BILLION-PLUGIN</div>
 </div>

@@ -31,3 +31,4 @@
 .pager { margin-top: 14px; text-align: center; font-size: 13px; color: #8d8b85; }
 .pager b { color: #e8e6e1; }
 .row .fame { margin-left: 8px; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; color: #ffe3a3; background: rgba(245, 165, 36, .16); border: 1px solid rgba(245, 165, 36, .5); vertical-align: 2px; }
+.row .star { margin-left: 6px; color: #f5c060; font-size: 15px; }

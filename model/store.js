@@ -3,6 +3,7 @@
 // Yz:billion:user:{用户}          hash  exp 经验、draws 开包数、lv 已发过奖励的等级、p2/p3/p4 保底计数、sign 签到日期
 // Yz:billion:bag:{用户}           hash  卡包 -> 数量
 // Yz:billion:ach:{用户}           set   已达成的成就
+// Yz:billion:fav:{用户}           set   收藏的卡片编号
 // Yz:billion:daily:{用户}:{日期}   今日已开包数
 // Yz:billion:group:{群}           set   在这个群用过开包指令的人（群排行用）
 // Yz:billion:names               hash  用户 -> 最近一次的昵称
@@ -92,6 +93,19 @@ export async function takePack (uid, kind) {
   return true
 }
 
+// ---- 收藏 ----
+export async function listFav (uid) {
+  return new Set(await redis.sMembers(`${PREFIX}:fav:${uid}`))
+}
+
+export async function addFav (uid, id) {
+  await redis.sAdd(`${PREFIX}:fav:${uid}`, String(id))
+}
+
+export async function delFav (uid, id) {
+  await redis.sRem(`${PREFIX}:fav:${uid}`, String(id))
+}
+
 // ---- 成就 ----
 export async function getAchieved (uid) {
   return new Set(await redis.sMembers(`${PREFIX}:ach:${uid}`))
@@ -132,6 +146,11 @@ export async function copyCards (from, to) {
   const all = await redis.hGetAll(`${PREFIX}:cards:${from}`)
   if (all && Object.keys(all).length) await redis.hSet(`${PREFIX}:cards:${to}`, all)
   return Object.keys(all || {}).length
+}
+
+export async function addFavFrom (from, to) {
+  const ids = await redis.sMembers(`${PREFIX}:fav:${from}`)
+  if (ids.length) await redis.sAdd(`${PREFIX}:fav:${to}`, ids)
 }
 
 export async function addAchievedFrom (from, to) {

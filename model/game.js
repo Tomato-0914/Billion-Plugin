@@ -8,7 +8,7 @@ import { famousPool, pickFamous, famousPerson } from './famous.js'
 import { ACHIEVEMENTS, collectStats } from './achieve.js'
 import {
   today, addCard, listCards, getUser, saveUser, addPacks, getAchieved, addAchieved, getBag,
-  trackMember, claimMerge, copyCards, addAchievedFrom, mergeDaily
+  trackMember, claimMerge, copyCards, addAchievedFrom, addFavFrom, mergeDaily
 } from './store.js'
 
 // 卡片记录 -> 人
@@ -56,7 +56,8 @@ export async function openPack (uid, kind) {
 
   const notes = []
   if (famous) notes.push(`抽到了历史名人【${famous.name}】！`)
-  if (pity > floor) notes.push(`触发保底：${RARITIES[pity].name}`)
+  const pityHit = pity > floor
+  if (pityHit) notes.push(`触发保底：${RARITIES[pity].name}`)
 
   // 升级奖励
   const { lv } = levelOf(user.exp)
@@ -73,7 +74,19 @@ export async function openPack (uid, kind) {
   await addPacks(uid, [...levelPacks, ...done.flatMap(a => a.reward)])
 
   const person = famous ? famousPerson(famous.key, id) : generatePerson(id, rarity, { regions: pack.regions })
-  return { person, id, rarity, kind, notes }
+  // notes 给单开用；下面几项给多包汇总用
+  return {
+    person,
+    id,
+    rarity,
+    kind,
+    notes,
+    famous: famous?.name || '',
+    pity: pityHit ? RARITIES[pity].name : '',
+    level: levelPacks.length ? lv : 0,
+    levelPacks,
+    achieved: done.map(a => ({ name: a.name, reward: a.reward }))
+  }
 }
 
 // 新达成的成就（已记录为达成，奖励由调用方发）
@@ -101,7 +114,7 @@ export async function signIn (uid) {
 }
 
 // QQBot 用户绑定 QQ 后，QQBot-Plugin 会把 e.user_id 换成 QQ 号，openid 放在 e._raw_user_id。
-// 绑定前用 openid 玩的数据，第一次用 QQ 号时并过来（只并一次，旧数据保留）
+// 绑定前用 openid 玩的数据（卡片、卡包、经验、成就、收藏），第一次用 QQ 号时并过来（只并一次，旧数据保留）
 export async function mergeOpenid (e) {
   const openid = String(e._raw_user_id || '')
   const uin = String(e.user_id || '')
@@ -127,6 +140,7 @@ export async function mergeOpenid (e) {
   const bag = await getBag(openid)
   await addPacks(uin, Object.entries(bag).flatMap(([k, c]) => Array(c).fill(k)))
   await addAchievedFrom(openid, uin)
+  await addFavFrom(openid, uin)
   await mergeDaily(openid, uin)
   logger.mark(`[众生图鉴] QQBot 用户 ${openid} 已绑定 ${uin}，合并 ${n} 张卡`)
   return n

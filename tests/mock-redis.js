@@ -23,6 +23,7 @@ export function mockRedis () {
     async hGetAll (k) { return { ...(kv.get(k) || {}) } },
     async hIncrBy (k, f, n) { const h = hash(k); h[f] = String(Number(h[f] || 0) + n); return Number(h[f]) },
     async sMembers (k) { return [...(kv.get(k) || [])] },
-    async sAdd (k, list) { if (!kv.has(k)) kv.set(k, new Set()); for (const x of [].concat(list)) kv.get(k).add(x) }
+    async sAdd (k, list) { if (!kv.has(k)) kv.set(k, new Set()); for (const x of [].concat(list)) kv.get(k).add(x) },
+    async sRem (k, list) { for (const x of [].concat(list)) kv.get(k)?.delete(x) }
   }
 }
