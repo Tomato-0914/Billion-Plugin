@@ -1,6 +1,7 @@
 import { yearText, ageText, rankText } from './person.js'
 import { RARITIES } from './data.js'
 import { talentsOf } from './talents.js'
+import { portraitSvg } from './portrait.js'
 
 const dateText = time => {
   if (!time) return ''
@@ -48,7 +49,7 @@ export function cardView (p, { owner = '', time = 0, pack = '', talentLimit = 4,
     rarity: p.rarityKey,
     rarityName: p.rarityName,
     name: p.name,
-    seal: [...p.name][0],
+    portrait: portraitSvg(p, 96),
     meta: [p.era, p.place, p.sex, p.job],
     born: yearText(p.year),
     // 史前年份是约数，不写卒年
@@ -103,7 +104,7 @@ export function miniView (p, pack = '') {
   const best = p.attrs[p.best]
   return {
     ...rowView(p),
-    seal: [...p.name][0],
+    portrait: portraitSvg(p, 52),
     era: `${p.era} · ${p.place}`,
     job: `${p.sex} · ${p.job}`,
     life: `享年 ${livedText(p)}`,

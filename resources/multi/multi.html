@@ -15,7 +15,7 @@
     {{each cards c}}
     <div class="mini r-{{c.rarity}}">
       <div class="hd">
-        <div class="seal">{{c.seal}}</div>
+        <div class="portrait">{{@ c.portrait}}</div>
         <div class="nm">
           <b>{{c.name}}</b>
           <span class="chip r-{{c.rarity}}">{{c.rarityName}} {{c.rarity}}</span>{{if c.famous}}<span class="fame">名人</span>{{/if}}

@@ -12,11 +12,9 @@
   background: linear-gradient(160deg, #1d2029, #171920) padding-box, linear-gradient(120deg, #ff5d6c, #f5a524, #3ddc97, #4f8ff7, #b06cf5) border-box;
 }
 .mini .hd { display: flex; gap: 10px; align-items: center; }
-.mini .seal {
-  flex: none; width: 46px; height: 46px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--c); color: var(--c); background: rgba(0, 0, 0, .25); transform: rotate(-4deg);
-  font-family: "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 28px; font-weight: 900;
-}
+.mini .portrait { flex: none; width: 58px; height: 58px; padding: 3px; border-radius: 8px; border: 2px solid var(--c); background: rgba(0, 0, 0, .3); }
+.mini.r-UR .portrait { border-color: #ff5d6c; }
+.mini .portrait svg { display: block; width: 52px; height: 52px; border-radius: 4px; }
 .mini .nm { min-width: 0; }
 .mini .nm b { display: block; font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini .nm .chip { font-size: 11px; padding: 1px 6px; }

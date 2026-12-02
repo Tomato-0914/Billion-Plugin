@@ -17,13 +17,13 @@
 }
 
 .head { display: flex; gap: 18px; align-items: center; position: relative; }
-.seal {
-  flex: none; width: 92px; height: 92px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-  border: 3px solid var(--c); color: var(--c); background: rgba(0, 0, 0, .25);
-  font-family: "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 56px; font-weight: 900;
-  transform: rotate(-4deg);
-  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .3);
+.portrait {
+  flex: none; width: 104px; height: 104px; padding: 4px; border-radius: 12px;
+  border: 3px solid var(--c); background: rgba(0, 0, 0, .3);
+  box-shadow: 0 0 14px var(--glow);
 }
+.r-UR .portrait { border-color: #ff5d6c; }
+.portrait svg { display: block; width: 96px; height: 96px; border-radius: 6px; image-rendering: pixelated; }
 .title { min-width: 0; }
 .name { font-size: 34px; font-weight: 800; margin: 6px 0 6px; line-height: 1.15; word-break: break-all; }
 .r-UR .name {
