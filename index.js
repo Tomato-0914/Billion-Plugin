@@ -1,6 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PLUGIN_ROOT } from './model/path.js'
+import { initConfig } from './model/config.js'
+
+// 首次启动生成 config.yaml，之后补全新增的配置项
+try {
+  await initConfig()
+} catch (err) {
+  logger.error(`[众生图鉴] 初始化配置失败：${err.message}`)
+}
 
 const files = fs.readdirSync(path.join(PLUGIN_ROOT, 'apps')).filter(file => file.endsWith('.js'))
 

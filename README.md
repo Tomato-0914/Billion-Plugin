@@ -50,7 +50,8 @@ git clone https://github.com/Tomato-0914/Billion-Plugin.git ./plugins/Billion-Pl
 
 ## 设置
 
-复制 `config/default.yaml` 为 `config/config.yaml` 后修改，只写想改的项即可，改完即生效：
+首次启动会由 `config/default.yaml` 自动生成 `config/config.yaml`，改 `config.yaml` 即可，改完即生效，不用重启。
+以后插件新增的配置项会在启动时自动补进 `config.yaml`，你改过的值和注释都会保留。`default.yaml` 更新时会被覆盖，不要改它。
 
 - `dailyLimit`：每人每天每日包数
 - `masterNoLimit`：主人不限次数（调试用）
