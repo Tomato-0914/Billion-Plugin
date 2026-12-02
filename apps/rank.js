@@ -3,6 +3,7 @@ import { render } from '../model/render.js'
 import { CARD_EXP, levelOf } from '../model/level.js'
 import { listCards, getUser, groupMembers, memberName, isMerged } from '../model/store.js'
 import { prepare } from '../model/game.js'
+import { withButtons, button } from '../model/buttons.js'
 
 const TOP = 10
 
@@ -62,7 +63,7 @@ export class BillionRank extends plugin {
     await this.reply('正在统计排行…')
     const img = await render('rank', data, this.e.group_id)
     if (img) {
-      await this.reply(img)
+      await this.reply(withButtons(this.e, img, [button('开包', '#开包'), button('卡册', '#卡册')]))
       return true
     }
     const line = r => `${r.no}. ${r.name}　${r.score} 分　${r.total} 张　神话 ${r.ur}`

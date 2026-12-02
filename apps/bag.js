@@ -7,6 +7,7 @@ import { PITY, levelOf, levelWeights, levelBoost, weightRates } from '../model/l
 import { ACHIEVEMENTS } from '../model/achieve.js'
 import { loadUser, signIn, achievementState, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
+import { withButtons, button } from '../model/buttons.js'
 
 const ownerName = e => e.sender?.card || e.sender?.nickname || '旅人'
 const pct = (a, b) => b ? Math.min(100, a / b * 100).toFixed(1) : '100'
@@ -64,8 +65,14 @@ export class BillionBag extends plugin {
     }
     await this.reply('正在打开卡包…')
     const img = await render('profile', data, uid)
+    // 卡包里的包各一个按钮（最多 3 个），再加签到、成就
+    const packButtons = data.packs.slice(0, 3).map(p => button(`开${p.name}`, `#开${p.name}`))
+    const buttons = [
+      packButtons,
+      [data.packTotal > 1 ? button('全部开完', '#全部开包') : null, data.signed ? null : button('签到领包', '#开包签到'), button('成就', '#开包成就')].filter(Boolean)
+    ]
     if (img) {
-      await this.reply(img)
+      await this.reply(withButtons(this.e, img, ...buttons))
       return true
     }
     await this.reply([
@@ -86,7 +93,8 @@ export class BillionBag extends plugin {
         await this.reply('今天已经签过到了，明天再来吧')
         return
       }
-      await this.reply(`签到成功，获得【${PACKS[kind].name}】\n发送 #开${PACKS[kind].name} 打开`)
+      await this.reply(withButtons(this.e, `签到成功，获得【${PACKS[kind].name}】\n发送 #开${PACKS[kind].name} 打开`,
+        [button(`开${PACKS[kind].name}`, `#开${PACKS[kind].name}`), button('卡包', '#卡包')]))
     }, () => this.reply('稍等一下，上一包还没开完'))
     return true
   }
@@ -114,7 +122,7 @@ export class BillionBag extends plugin {
     await this.reply('正在整理成就…')
     const img = await render('achieve', data, uid)
     if (img) {
-      await this.reply(img)
+      await this.reply(withButtons(this.e, img, [button('开包', '#开包'), button('卡包', '#卡包')]))
       return true
     }
     await this.reply([

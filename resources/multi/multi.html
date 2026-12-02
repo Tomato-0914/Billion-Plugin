@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{pluResPath}}common.css">
+  <link rel="stylesheet" href="{{pluResPath}}multi/multi.css">
+</head>
+<body>
+<div id="container">
+  <div class="top">
+    <h1>{{owner}} 开了 {{total}} 包</h1>
+    <div class="counts">{{each counts c}}<span class="chip r-{{c.key}}">{{c.name}} ×{{c.n}}</span>{{/each}}</div>
+  </div>
+  <div class="grid">
+    {{each cards c}}
+    <div class="mini r-{{c.rarity}}">
+      <div class="hd">
+        <div class="seal">{{c.seal}}</div>
+        <div class="nm">
+          <b>{{c.name}}</b>
+          <span class="chip r-{{c.rarity}}">{{c.rarityName}} {{c.rarity}}</span>{{if c.famous}}<span class="fame">名人</span>{{/if}}
+        </div>
+      </div>
+      <div class="meta">{{c.era}}<br>{{c.job}} · {{c.life}}</div>
+      {{if c.bestText}}<div class="best">{{c.bestText}}</div>{{/if}}
+      {{if c.bio}}<div class="bio">{{c.bio}}</div>{{/if}}
+      <div class="tl">{{each c.talents t}}<span class="tal r-{{t.key}}">{{t.name}}</span>{{/each}}</div>
+      <div class="ft"><span>编号 {{c.id}}</span><span>{{c.pack}}</span></div>
+    </div>
+    {{/each}}
+  </div>
+  <div class="brand">#卡片 编号 查看详情 · 众生图鉴</div>
+</div>
+</body>
+</html>

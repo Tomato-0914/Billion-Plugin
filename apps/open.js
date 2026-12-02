@@ -2,15 +2,30 @@ import { yearText } from '../model/person.js'
 import { RARITIES } from '../model/data.js'
 import { cardText } from '../model/card.js'
 import { getConfig } from '../model/config.js'
-import { useDaily, getCard, listCards, getBag, takePack } from '../model/store.js'
+import { useDaily, dailyUsed, getCard, listCards, getBag, takePack, getUser, today } from '../model/store.js'
 import { render } from '../model/render.js'
-import { cardView, rowView, livedText } from '../model/view.js'
-import { PACKS, findPack, rollDailyPack, packListText } from '../model/packs.js'
+import { cardView, rowView, miniView, livedText } from '../model/view.js'
+import { PACKS, PACK_KEYS, findPack, rollDailyPack, packListText } from '../model/packs.js'
 import { openPack, personOf, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
+import { withButtons, afterOpenButtons, button } from '../model/buttons.js'
 
 const PAGE_SIZE = 15
+// 一次最多开几包
+const MAX_BATCH = 10
 const PACK_NAMES = Object.values(PACKS).map(p => p.name.replace(/包$/, '')).join('|')
+const ALL_REG = /^#?(全部开包|开包全部|一键开包|开全部包?)$/
+
+// “#开包” “#开稀有包” “#开包 稀有包 x5” “#开包3” “#全部开包” -> { kind, count, all }
+function parseOpen (msg) {
+  if (ALL_REG.test(msg)) return { kind: null, count: MAX_BATCH, all: true }
+  const m = msg.match(/^#?开(?:包\s*)?(.*?)\s*(?:[x×*]\s*)?(\d*)\s*[包个]?$/)
+  if (!m) return null
+  const kind = m[1] ? findPack(m[1]) : 'base'
+  if (!kind) return null
+  const count = Math.min(MAX_BATCH, Math.max(1, Number(m[2]) || 1))
+  return { kind, count, all: false }
+}
 
 const ownerName = e => e.sender?.card || e.sender?.nickname || '旅人'
 
@@ -33,7 +48,8 @@ export class BillionOpen extends plugin {
       priority: 500,
       rule: [
         { reg: '^#?开包$', fnc: 'open' },
-        { reg: `^#?开(包\\s*)?(${PACK_NAMES})包?$`, fnc: 'open' },
+        { reg: `^#?开(包\\s*)?((${PACK_NAMES})包?)?\\s*([x×*]\\s*)?\\d*\\s*[包个]?$`, fnc: 'open' },
+        { reg: ALL_REG.source, fnc: 'open' },
         { reg: '^#?(我的)?卡册\\s*\\d*$', fnc: 'album' },
         { reg: '^#?卡片\\s*\\d+$', fnc: 'detail' }
       ]
@@ -47,54 +63,124 @@ export class BillionOpen extends plugin {
   }
 
   async open () {
-    const uid = this.e.user_id
-    const name = this.e.msg.replace(/^#?开(包\s*)?/, '')
-    const kind = name ? findPack(name) : 'base'
-    if (!kind) return false
+    const req = parseOpen(this.e.msg.trim())
+    if (!req) return false
     await this.prepare()
-    await withLock(uid, () => kind === 'base' ? this.openDaily() : this.openFromBag(kind),
-      () => this.reply('上一包还没开完，稍等一下'))
+    await withLock(this.e.user_id, () => this.openMany(req), () => this.reply('上一包还没开完，稍等一下'))
     return true
   }
 
-  // 每日包：有几率变成特殊包
-  async openDaily () {
+  // 先排好要开的包：每日包（有几率变身）+ 卡包里的包，最多 MAX_BATCH 个
+  async openMany ({ kind, count, all }) {
     const uid = this.e.user_id
     const cfg = getConfig()
     const limit = Number(cfg.dailyLimit) || 3
     const free = cfg.masterNoLimit && this.e.isMaster
-    const used = free ? 0 : await useDaily(uid, limit)
-    if (used === false) {
+    const want = all ? MAX_BATCH : count
+    const plan = []
+
+    if (all || kind === 'base') {
+      // “全部开包”时主人不限次数也只开剩余的每日包，避免无限开
+      const dailyWant = all && free ? 0 : want
+      for (let i = 0; i < dailyWant; i++) {
+        if (!free && await useDaily(uid, limit) === false) break
+        const k = rollDailyPack()
+        plan.push({ kind: k, tip: k === 'base' ? '' : `变成了【${PACKS[k].name}】` })
+      }
+    }
+    if (all || kind !== 'base') {
+      for (const k of all ? PACK_KEYS.filter(x => x !== 'base') : [kind]) {
+        while (plan.length < want && await takePack(uid, k)) plan.push({ kind: k, tip: '' })
+      }
+    }
+
+    if (!plan.length) {
       const hint = bagHint(await getBag(uid))
-      await this.reply(`今天的 ${limit} 包已经开完了\n${hint || '明天再来吧，也可以发 #开包签到 领一个卡包'}`)
+      const msg = kind && kind !== 'base'
+        ? `你没有${PACKS[kind].name}${hint ? '\n' + hint : '\n升级、达成成就、#开包签到 都能获得卡包'}`
+        : `今天的 ${limit} 包已经开完了\n${hint || '明天再来吧，也可以发 #开包签到 领一个卡包'}`
+      await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
       return
     }
-    const kind = rollDailyPack()
-    const tips = kind === 'base' ? [] : [`这一包变成了【${PACKS[kind].name}】！`]
-    await this.sendOpen(kind, tips, free ? '主人不限次数' : `今日还剩 ${limit - used} 包`)
+
+    const single = plan.length === 1
+    await this.reply(single
+      ? `${plan[0].kind === 'base' ? '' : PACKS[plan[0].kind].name}开包中…`
+      : `一口气开 ${plan.length} 包中…`)
+
+    const results = []
+    const notes = []
+    for (const p of plan) {
+      const r = await openPack(uid, p.kind)
+      results.push({ ...r, tip: p.tip })
+      notes.push(...r.notes)
+    }
+
+    // 底部提示：每日包还剩几包、卡包还剩什么
+    const bag = await getBag(uid)
+    const footer = []
+    if (all || kind === 'base') footer.push(free ? '主人不限次数' : `今日还剩 ${Math.max(0, limit - await dailyUsed(uid))} 包`)
+    if (kind && kind !== 'base') footer.push(bag[kind] ? `还剩 ${bag[kind]} 个${PACKS[kind].name}` : '')
+    if (all) {
+      const left = Object.values(bag).reduce((a, b) => a + b, 0)
+      if (left) footer.push(`卡包里还有 ${left} 个包，再发 #全部开包`)
+    }
+
+    if (single) {
+      const r = results[0]
+      const tips = r.tip ? [`这一包${r.tip}！`] : []
+      await this.sendCard(r, [...tips, ...notes, ...footer])
+    } else {
+      await this.sendBatch(results, [...notes, ...footer])
+    }
   }
 
-  async openFromBag (kind) {
+  // 开完后的按钮（只在 QQBot 上显示）
+  async nextButtons () {
     const uid = this.e.user_id
-    if (!await takePack(uid, kind)) {
-      const hint = bagHint(await getBag(uid))
-      await this.reply(`你没有${PACKS[kind].name}${hint ? '\n' + hint : '\n升级、达成成就、#开包签到 都能获得卡包'}`)
-      return
-    }
-    const left = (await getBag(uid))[kind] || 0
-    await this.sendOpen(kind, [], left ? `还剩 ${left} 个${PACKS[kind].name}` : '')
+    const cfg = getConfig()
+    const limit = Number(cfg.dailyLimit) || 3
+    const free = cfg.masterNoLimit && this.e.isMaster
+    const bag = await getBag(uid)
+    return afterOpenButtons({
+      dailyLeft: free ? 1 : limit - await dailyUsed(uid),
+      bagNames: PACK_KEYS.filter(k => bag[k]).map(k => PACKS[k].name),
+      signed: (await getUser(uid))?.sign === today()
+    })
   }
 
-  async sendOpen (kind, tips, footer) {
-    await this.reply(`${kind === 'base' ? '' : PACKS[kind].name}开包中…`)
-    const { person, notes } = await openPack(this.e.user_id, kind)
-    const text = [...tips, ...notes, footer].filter(Boolean).join('\n')
+  async sendCard ({ person, kind }, lines) {
+    const text = lines.filter(Boolean).join('\n')
     const img = await render('card', cardView(person, {
       owner: ownerName(this.e),
       time: Date.now(),
       pack: kind === 'base' ? '' : PACKS[kind].name
     }), this.e.user_id)
-    await this.reply(img ? (text ? [img, text] : img) : `${cardText(person)}${text ? '\n—— ' + text.replace(/\n/g, '\n—— ') : ''}`)
+    const msg = img
+      ? (text ? [img, text] : img)
+      : `${cardText(person)}${text ? '\n—— ' + text.replace(/\n/g, '\n—— ') : ''}`
+    await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
+  }
+
+  // 多包拼成一张图，稀有度高的在前
+  async sendBatch (results, lines) {
+    const text = lines.filter(Boolean).join('\n')
+    const sorted = [...results].sort((a, b) => b.rarity - a.rarity)
+    const counts = RARITIES.map((t, i) => ({ key: t.key, name: t.name, n: results.filter(r => r.rarity === i).length })).filter(c => c.n)
+    const img = await render('multi', {
+      owner: ownerName(this.e),
+      total: results.length,
+      counts,
+      cards: sorted.map(r => miniView(r.person, r.kind === 'base' ? '' : PACKS[r.kind].name))
+    }, this.e.user_id)
+    const msg = img
+      ? (text ? [img, text] : img)
+      : [
+          `一共开了 ${results.length} 包：`,
+          ...sorted.map(r => `【${r.person.rarityName}】${r.person.name} · ${r.person.era} · ${r.person.place} · ${r.person.job}　编号 ${r.person.id}`),
+          text
+        ].filter(Boolean).join('\n')
+    await this.reply(withButtons(this.e, msg, ...await this.nextButtons()))
   }
 
   async album () {
@@ -136,8 +222,9 @@ export class BillionOpen extends plugin {
     }
     await this.reply('正在翻开卡册…')
     const img = await render('album', data, this.e.user_id)
+    const buttons = [[page < pages ? button('下一页', `#卡册${page + 1}`) : null, button('开包', '#开包'), button('卡包', '#卡包')].filter(Boolean)]
     if (img) {
-      await this.reply(img)
+      await this.reply(withButtons(this.e, img, ...buttons))
       return true
     }
     await this.reply([
@@ -166,7 +253,7 @@ export class BillionOpen extends plugin {
       pack: card.pack === 'base' ? '' : PACKS[card.pack]?.name,
       talentLimit: 6
     }), this.e.user_id)
-    await this.reply(img || cardText(p))
+    await this.reply(withButtons(this.e, img || cardText(p), [button('卡册', '#卡册'), button('开包', '#开包')]))
     return true
   }
 }

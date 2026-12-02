@@ -7,6 +7,7 @@ import { cardView } from '../model/view.js'
 import { FAMOUS_SHARE } from '../model/level.js'
 import { famousPool, pickFamous, famousPerson } from '../model/famous.js'
 import { cleanName, nameSeed, namesakeOptions } from '../model/namesake.js'
+import { withButtons, button } from '../model/buttons.js'
 
 const COOLDOWN = 10 * 1000
 const lastUse = new Map()
@@ -89,7 +90,8 @@ export class BillionFun extends plugin {
     const { person, banner, tag } = make(name)
     await this.reply(`正在翻找${label === '前世' ? '前世' : '同名的人'}…`)
     const img = await render('card', cardView(person, { banner, pack: tag, showId: false, talentLimit: 6 }), this.e.user_id)
-    await this.reply(img || `${banner}\n${cardText(person).replace(/\n编号 \d+$/, '')}`)
+    await this.reply(withButtons(this.e, img || `${banner}\n${cardText(person).replace(/\n编号 \d+$/, '')}`,
+      [{ text: '测前世', input: '#前世 ' }, { text: '找同名', input: '#同名 ' }, button('开包', '#开包')]))
     return true
   }
 }

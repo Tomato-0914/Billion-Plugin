@@ -1,0 +1,30 @@
+.top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
+.top h1 { font-size: 24px; font-weight: 800; }
+.top .counts { display: flex; gap: 6px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mini {
+  position: relative; padding: 12px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(160deg, #1d2029, #171920); border: 2px solid var(--c);
+  box-shadow: 0 0 0 3px var(--glow);
+}
+.mini.r-UR {
+  border-color: transparent;
+  background: linear-gradient(160deg, #1d2029, #171920) padding-box, linear-gradient(120deg, #ff5d6c, #f5a524, #3ddc97, #4f8ff7, #b06cf5) border-box;
+}
+.mini .hd { display: flex; gap: 10px; align-items: center; }
+.mini .seal {
+  flex: none; width: 46px; height: 46px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--c); color: var(--c); background: rgba(0, 0, 0, .25); transform: rotate(-4deg);
+  font-family: "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 28px; font-weight: 900;
+}
+.mini .nm { min-width: 0; }
+.mini .nm b { display: block; font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini .nm .chip { font-size: 11px; padding: 1px 6px; }
+.mini .fame { margin-left: 4px; padding: 1px 5px; border-radius: 5px; font-size: 11px; font-weight: 700; color: #ffe3a3; background: rgba(245, 165, 36, .16); border: 1px solid rgba(245, 165, 36, .5); }
+.mini .meta { margin-top: 8px; font-size: 12px; color: #a9a7a0; line-height: 1.5; }
+.mini .best { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--c); }
+.mini.r-UR .best { color: #ff7a85; }
+.mini .bio { margin-top: 4px; font-size: 12px; color: #d8d5cd; line-height: 1.45; }
+.mini .tl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.mini .tal { padding: 1px 6px; border-radius: 5px; font-size: 12px; color: #d8d5cd; background: rgba(255, 255, 255, .05); border-left: 2px solid var(--c); }
+.mini .ft { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: #6b6f7b; }

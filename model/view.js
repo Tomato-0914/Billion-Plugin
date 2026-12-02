@@ -95,3 +95,19 @@ export const rarityList = () => {
   const total = RARITIES.reduce((s, t) => s + t.weight, 0)
   return RARITIES.map(t => ({ key: t.key, name: t.name, rate: +(t.weight / total * 100).toFixed(2) }))
 }
+
+// 多包拼图里的小卡片
+export function miniView (p, pack = '') {
+  const best = p.attrs[p.best]
+  return {
+    ...rowView(p),
+    seal: [...p.name][0],
+    era: `${p.era} · ${p.place}`,
+    job: `${p.sex} · ${p.job}`,
+    life: `享年 ${livedText(p)}`,
+    bestText: p.famous ? '' : p.rarity > 0 ? `${best.name} ${best.grade} · 第 ${rankText(best.p)} 名` : '',
+    bio: p.famous ? p.line : '',
+    talents: talentsOf(p).slice(0, 3).map(t => ({ name: t.name, key: RARITIES[t.rank].key })),
+    pack
+  }
+}
