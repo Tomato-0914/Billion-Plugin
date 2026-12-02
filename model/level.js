@@ -24,16 +24,21 @@ export function levelOf (exp) {
   return { lv, cur: lv < MAX_LEVEL ? rest : 0, need: lv < MAX_LEVEL ? needExp(lv) : 0, max: lv >= MAX_LEVEL }
 }
 
-// 史诗及以上的几率随等级线性提高，满级翻倍；多出来的从普通里扣，总量不变
-export const levelBoost = lv => 1 + (Math.min(lv, MAX_LEVEL) - 1) / (MAX_LEVEL - 1)
+// 等级越高，稀有卡几率越高：1 级从很低起步，满级（MAX_LEVEL）达到各稀有度的基础权重
+// 中间在对数空间按指数曲线插值，前期每级涨得多，越接近满级涨得越慢
+export const LEVEL_START_WEIGHTS = [40000, 10000, 400, 20, 1]
+const LEVEL_END_WEIGHTS = RARITIES.map(t => t.weight)
+const CURVE = 0.09
+
+// 0（1 级）到 1（满级）的进度
+const levelProgress = lv => {
+  const l = Math.min(Math.max(lv, 1), MAX_LEVEL)
+  return (1 - Math.exp(-CURVE * (l - 1))) / (1 - Math.exp(-CURVE * (MAX_LEVEL - 1)))
+}
 
 export function levelWeights (lv) {
-  const base = RARITIES.map(t => t.weight)
-  const total = base.reduce((a, b) => a + b, 0)
-  const m = levelBoost(lv)
-  const w = base.map((x, i) => i >= 2 ? x * m : x)
-  w[0] = total - w.slice(1).reduce((a, b) => a + b, 0)
-  return w
+  const t = levelProgress(lv)
+  return LEVEL_START_WEIGHTS.map((a, i) => a ** (1 - t) * LEVEL_END_WEIGHTS[i] ** t)
 }
 
 // 各稀有度几率（%）

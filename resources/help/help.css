@@ -12,6 +12,6 @@
 .rar { text-align: center; padding: 10px 0; border-radius: 10px; background: rgba(255, 255, 255, .04); border-top: 3px solid var(--c); }
 .rar b { display: block; font-size: 15px; color: var(--c); }
 .r-UR.rar b { color: #ff7a85; }
-.rar span { font-size: 12px; color: #8d8b85; }
+.rar span { display: block; font-size: 12px; color: #8d8b85; }
 .grades { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 18px; font-weight: 800; font-family: "Arial Black", "Helvetica Neue", sans-serif; }
 .note { font-size: 12px; color: #6b6f7b; margin-top: 8px; line-height: 1.6; }

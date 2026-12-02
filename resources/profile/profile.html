@@ -13,7 +13,7 @@
       <div class="who">
         <h1>{{owner}}</h1>
         <div class="exp">{{if max}}已满级{{else}}经验 {{cur}} / {{need}}{{/if}} · 累计开包 {{draws}}</div>
-        <div class="boost">史诗及以上几率 <b>×{{boost}}</b>，满级 ×2</div>
+        <div class="boost">{{if next}}升到 <b>Lv{{lv + 1}}</b>：{{next}}{{else}}已满级，几率最高{{/if}}</div>
       </div>
     </div>
     <div class="today">
@@ -22,7 +22,7 @@
       <div><small>卡包</small><strong>{{packTotal}} 个</strong></div>
     </div>
 
-    <h2>当前几率</h2>
+    <h2>当前几率 · 等级越高越容易出稀有卡</h2>
     <div class="rates">
       {{each rates r}}
       <div class="rate r-{{r.key}}"><b>{{r.rate}}%</b><span>{{r.name}} {{r.key}}</span></div>

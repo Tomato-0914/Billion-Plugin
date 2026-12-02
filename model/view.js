@@ -2,6 +2,7 @@ import { yearText, ageText, rankText } from './person.js'
 import { RARITIES } from './data.js'
 import { talentsOf } from './talents.js'
 import { portraitSvg } from './portrait.js'
+import { MAX_LEVEL, levelWeights, weightRates } from './level.js'
 
 const dateText = time => {
   if (!time) return ''
@@ -94,9 +95,12 @@ export function rowView (p) {
   }
 }
 
+// 1 级和满级的几率（帮助图用）
 export const rarityList = () => {
-  const total = RARITIES.reduce((s, t) => s + t.weight, 0)
-  return RARITIES.map(t => ({ key: t.key, name: t.name, rate: +(t.weight / total * 100).toFixed(2) }))
+  const low = weightRates(levelWeights(1))
+  const high = weightRates(levelWeights(MAX_LEVEL))
+  const fmt = x => +x.toPrecision(2)
+  return RARITIES.map((t, i) => ({ key: t.key, name: t.name, rate: fmt(low[i]), rateMax: fmt(high[i]) }))
 }
 
 // 多包拼图里的小卡片

@@ -3,7 +3,7 @@ import { getConfig } from '../model/config.js'
 import { getBag, dailyUsed, today } from '../model/store.js'
 import { render } from '../model/render.js'
 import { PACKS, PACK_KEYS, packListText } from '../model/packs.js'
-import { PITY, levelOf, levelWeights, levelBoost, weightRates } from '../model/level.js'
+import { PITY, MAX_LEVEL, levelOf, levelWeights, weightRates } from '../model/level.js'
 import { ACHIEVEMENTS } from '../model/achieve.js'
 import { loadUser, signIn, achievementState, prepare } from '../model/game.js'
 import { withLock } from '../model/lock.js'
@@ -47,12 +47,15 @@ export class BillionBag extends plugin {
       cur: level.cur,
       need: level.need,
       expPct: level.max ? '100' : pct(level.cur, level.need),
-      boost: levelBoost(level.lv).toFixed(2),
+      // 下一级的史诗、传说、神话几率，让人知道升级能涨多少
+      next: level.lv < MAX_LEVEL
+        ? weightRates(levelWeights(level.lv + 1)).slice(2).map((x, i) => `${RARITIES[i + 2].name} ${x.toFixed(i ? 4 : 3)}%`).join(' · ')
+        : '',
       draws: user.draws,
       dailyLeft: Math.max(0, limit - await dailyUsed(uid)),
       limit,
       signed: user.sign === today(),
-      rates: RARITIES.map((t, i) => ({ key: t.key, name: t.name, rate: rates[i].toFixed(2) })),
+      rates: RARITIES.map((t, i) => ({ key: t.key, name: t.name, rate: rates[i] >= 1 ? rates[i].toFixed(2) : rates[i] >= 0.1 ? rates[i].toFixed(3) : rates[i].toFixed(4) })),
       pity: [2, 3, 4].map(t => ({
         key: RARITIES[t].key,
         name: RARITIES[t].name,

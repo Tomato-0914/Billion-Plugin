@@ -21,10 +21,10 @@
     </div>
     {{/each}}
     <div class="group">
-      <h2>稀有度 · 出现几率</h2>
+      <h2>稀有度 · 几率（1 级 → 满级 {{maxLevel}} 级）</h2>
       <div class="rarities">
         {{each rarities r}}
-        <div class="rar r-{{r.key}}"><b>{{r.name}} {{r.key}}</b><span>{{r.rate}}%</span></div>
+        <div class="rar r-{{r.key}}"><b>{{r.name}} {{r.key}}</b><span>{{r.rate}}%</span><span>→ {{r.rateMax}}%</span></div>
         {{/each}}
       </div>
     </div>
