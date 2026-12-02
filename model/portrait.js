@@ -125,6 +125,8 @@ export function lookOf (p) {
   const old = ageY >= 55
   const child = ageY < 12
   const baby = ageY < 3
+  // 不到 1 岁：场景里躺在摇篮里
+  const infant = p.age < 12
   const modern = p.year >= 1850
   const east = ['中国', '东北亚'].includes(p.region)
   const kind = role(p)
@@ -182,7 +184,7 @@ export function lookOf (p) {
   }
 
   return {
-    female, ageY, old, child, baby, modern, east, kind, key, group,
+    female, ageY, old, child, baby, infant, modern, east, kind, key, group,
     skin, skinDark: shade(skin, 0.82), hair, cloth, clothDark, wrap,
     trim: RARITY_TRIM[key], beard, hairStyle, hat, hatColor,
     prop: child ? null : propOf(p)
@@ -314,20 +316,38 @@ function drawPropBust ({ set, row, rect }, prop, trim) {
 function drawFigure (c, L, x0, gy) {
   const { set, row, rect } = c
   const { skin, skinDark, hair, cloth, clothDark, trim } = L
-  if (L.baby) {
-    // 婴儿躺在篮子里
-    rect(x0 + 2, gy - 6, x0 + 7, gy - 4, L.wrap)
-    rect(x0 + 3, gy - 9, x0 + 6, gy - 6, skin)
-    row(gy - 8, x0 + 4, x0 + 5, EYE)
-    set(x0 + 5, gy - 10, hair)
-    rect(x0 + 1, gy - 4, x0 + 8, gy - 1, '#a07040')
-    row(gy - 4, x0, x0 + 9, '#c89060')
-    row(gy - 2, x0 + 1, x0 + 8, '#8a5a30')
+  if (L.infant) {
+    // 婴儿睡在摇篮里：木摇篮、小枕头、花被子，闭着眼睛，头顶飘着 z
+    const wood = '#9a6838'
+    const woodDark = '#6e4824'
+    rect(x0, gy - 6, x0 + 10, gy - 3, wood)
+    row(gy - 6, x0 - 1, x0 + 11, shade(wood, 1.15))
+    rect(x0 - 1, gy - 9, x0, gy - 6, wood); rect(x0 + 10, gy - 8, x0 + 11, gy - 6, wood)
+    row(gy - 3, x0, x0 + 10, woodDark)
+    row(gy - 2, x0 + 1, x0 + 2, woodDark); row(gy - 2, x0 + 8, x0 + 9, woodDark)
+    row(gy - 1, x0 - 1, x0 + 11, woodDark); set(x0 - 2, gy - 2, woodDark); set(x0 + 12, gy - 2, woodDark)
+    // 被子盖到下巴，带一排小花点
+    rect(x0 + 4, gy - 8, x0 + 9, gy - 6, L.wrap)
+    row(gy - 8, x0 + 4, x0 + 9, shade(L.wrap, 1.08))
+    for (const x of [x0 + 5, x0 + 7, x0 + 9]) set(x, gy - 7, shade(L.wrap, 0.75))
+    // 枕头和头
+    rect(x0 + 1, gy - 8, x0 + 3, gy - 7, '#f4f0e8')
+    row(gy - 11, x0 + 2, x0 + 4, skin)
+    rect(x0 + 1, gy - 10, x0 + 5, gy - 9, skin)
+    row(gy - 8, x0 + 2, x0 + 4, skin)
+    set(x0 + 2, gy - 10, shade(skin, 0.55)); set(x0 + 4, gy - 10, shade(skin, 0.55))
+    set(x0 + 1, gy - 9, '#f09a9a'); set(x0 + 5, gy - 9, '#f09a9a')
+    set(x0 + 3, gy - 12, hair); set(x0 + 4, gy - 12, hair)
+    // z z
+    const z = (x, y, col) => { row(y, x, x + 3, col); set(x + 2, y + 1, col); set(x + 1, y + 2, col); row(y + 3, x, x + 3, col) }
+    z(x0 + 7, gy - 15, '#ffffff'); z(x0 + 12, gy - 20, '#dfe6f0')
     return
   }
-  const tall = L.child ? 13 : 17
+  // 1~2 岁的小不点更矮
+  const toddler = L.ageY < 3
+  const tall = toddler ? 11 : L.child ? 13 : 17
   const hy = gy - tall
-  const bodyRows = L.child ? 4 : 6
+  const bodyRows = toddler ? 3 : L.child ? 4 : 6
   const by = hy + 7
   const hand = by + bodyRows - 1
   const longWear = ['robe', 'monk', 'royal', 'dress'].includes(L.group) || (L.east && !L.modern) || (L.female && !L.modern)
@@ -373,6 +393,7 @@ function drawFigure (c, L, x0, gy) {
   const short = () => { row(hy - 1, x0 + 3, x0 + 6, hair); row(hy, x0 + 2, x0 + 7, hair); set(x0 + 2, hy + 1, hair); set(x0 + 7, hy + 1, hair) }
   const long = () => { short(); rect(x0 + 1, hy, x0 + 1, hy + 7, hair); rect(x0 + 8, hy, x0 + 8, hy + 7, hair) }
   switch (L.hairStyle) {
+    case 'tuft': row(hy - 1, x0 + 4, x0 + 5, hair); set(x0 + 5, hy - 2, hair); break
     case 'short': short(); break
     case 'afro': short(); row(hy - 2, x0 + 3, x0 + 6, hair); row(hy - 1, x0 + 2, x0 + 7, hair); rect(x0 + 1, hy, x0 + 1, hy + 2, hair); rect(x0 + 8, hy, x0 + 8, hy + 2, hair); break
     case 'knot': short(); rect(x0 + 4, hy - 3, x0 + 5, hy - 2, hair); break
